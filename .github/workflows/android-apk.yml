@@ -1,0 +1,89 @@
+name: Android APK Build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare project (root or ZIP archive)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f settings.gradle || -f settings.gradle.kts ]]; then
+            echo "PROJECT_DIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          else
+            mapfile -t zips < <(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -name '*.zip' -print)
+            if [[ ${#zips[@]} -ne 1 ]]; then
+              echo "Expected either Gradle project files at repository root or exactly one ZIP archive." >&2
+              exit 1
+            fi
+            mkdir -p "$GITHUB_WORKSPACE/_src"
+            unzip -q "${zips[0]}" -d "$GITHUB_WORKSPACE/_src"
+            mapfile -t settings < <(find "$GITHUB_WORKSPACE/_src" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path '*/.gradle/*')
+            if [[ ${#settings[@]} -ne 1 ]]; then
+              echo "Could not locate exactly one Gradle settings file in the ZIP." >&2
+              find "$GITHUB_WORKSPACE/_src" -maxdepth 4 -type f | head -100
+              exit 1
+            fi
+            echo "PROJECT_DIR=$(dirname "${settings[0]}")" >> "$GITHUB_ENV"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          if [[ -f ./gradlew ]]; then
+            chmod +x ./gradlew
+            ./gradlew --no-daemon assembleDebug
+          else
+            gradle --no-daemon assembleDebug
+          fi
+
+      - name: Gather APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/apk-out"
+          find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -exec cp {} "$GITHUB_WORKSPACE/apk-out/" \;
+          if ! find "$GITHUB_WORKSPACE/apk-out" -type f -name '*.apk' -print -quit | grep -q .; then
+            echo "assembleDebug succeeded but no APK was found." >&2
+            exit 1
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gheymat-debug-apk
+          path: apk-out/*.apk
+          if-no-files-found: error
+          retention-days: 14

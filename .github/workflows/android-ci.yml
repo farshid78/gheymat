@@ -37,24 +37,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # 3. Find ZIP
+      # 3. Locate ZIP
       - name: Locate project ZIP
         shell: bash
         run: |
           set -euo pipefail
 
-          ZIP_FILE="$(find . -maxdepth 3 -type f \
-            -iname '*.zip' \
-            ! -path './.git/*' \
-            -print -quit)"
+          mapfile -t ZIP_FILES < <(
+            find . -maxdepth 3 -type f \
+              -iname '*.zip' \
+              ! -path './.git/*' \
+              | sort
+          )
 
-          if [ -z "$ZIP_FILE" ]; then
-            echo "::error::Project ZIP not found."
+          if [ "${#ZIP_FILES[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one project ZIP; found ${#ZIP_FILES[@]}."
+            printf '%s\n' "${ZIP_FILES[@]:-No ZIP found}"
             exit 1
           fi
 
+          ZIP_FILE="${ZIP_FILES[0]}"
           echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_ENV"
-          echo "ZIP: $ZIP_FILE"
+
+          echo "Selected ZIP: $ZIP_FILE"
 
       # 4. Extract ZIP
       - name: Extract project
@@ -65,6 +70,7 @@ jobs:
           mkdir -p extracted
           unzip -q "$ZIP_FILE" -d extracted
 
+          echo "Extracted project files:"
           find extracted -maxdepth 4 -type f | sort | head -250
 
       # 5. Detect project root
@@ -92,10 +98,10 @@ jobs:
           echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "root=$ROOT" >> "$GITHUB_OUTPUT"
 
-          if [ ! -f "$ROOT/gradle/wrapper/gradle-wrapper.properties" ]; then
+          test -f "$ROOT/gradle/wrapper/gradle-wrapper.properties" || {
             echo "::error::gradle-wrapper.properties is missing."
             exit 1
-          fi
+          }
 
           if [ ! -f "$ROOT/app/build.gradle" ] && \
              [ ! -f "$ROOT/app/build.gradle.kts" ]; then
@@ -103,14 +109,14 @@ jobs:
             exit 1
           fi
 
-          if [ ! -f "$ROOT/app/src/main/AndroidManifest.xml" ]; then
+          test -f "$ROOT/app/src/main/AndroidManifest.xml" || {
             echo "::error::AndroidManifest.xml is missing."
             exit 1
-          fi
+          }
 
           echo "Project root: $ROOT"
 
-      # 6. Read Gradle version
+      # 6. Detect Gradle version
       - name: Detect Gradle version
         id: gradle-version
         shell: bash
@@ -119,17 +125,19 @@ jobs:
 
           PROPERTIES="$PROJECT_ROOT/gradle/wrapper/gradle-wrapper.properties"
 
-          DISTRIBUTION_URL="$(grep '^distributionUrl=' "$PROPERTIES" \
-            | head -1 \
-            | cut -d= -f2-)"
+          DISTRIBUTION_URL="$(
+            sed -n 's/^distributionUrl=//p' "$PROPERTIES" | head -1
+          )"
 
-          VERSION="$(echo "$DISTRIBUTION_URL" \
-            | grep -oE 'gradle-[0-9]+(\.[0-9]+)*-(bin|all)\.zip' \
-            | head -1 \
-            | sed -E 's/^gradle-//; s/-(bin|all)\.zip$//')"
+          VERSION="$(
+            printf '%s\n' "$DISTRIBUTION_URL" |
+            grep -oE 'gradle-[0-9]+(\.[0-9]+)*-(bin|all)\.zip' |
+            head -1 |
+            sed -E 's/^gradle-//; s/-(bin|all)\.zip$//'
+          )"
 
           if [ -z "$VERSION" ]; then
-            echo "::error::Cannot detect Gradle version from wrapper properties."
+            echo "::error::Cannot detect Gradle version."
             cat "$PROPERTIES"
             exit 1
           fi
@@ -137,13 +145,13 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Detected Gradle: $VERSION"
 
-      # 7. Install Gradle
+      # 7. Setup Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ steps.gradle-version.outputs.version }}
 
-      # 8. Repair incomplete Gradle Wrapper
+      # 8. Repair incomplete Wrapper
       - name: Repair Gradle Wrapper if necessary
         id: wrapper
         working-directory: ${{ env.PROJECT_ROOT }}
@@ -155,95 +163,116 @@ jobs:
              [ ! -f gradlew ]; then
 
             echo "Gradle Wrapper is incomplete."
-            echo "Generating official Wrapper files with Gradle."
 
             gradle wrapper \
               --gradle-version "${{ steps.gradle-version.outputs.version }}" \
               --distribution-type bin \
               --no-daemon
-
           else
             echo "Gradle Wrapper files already exist."
           fi
 
-          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+          test -f gradle/wrapper/gradle-wrapper.jar || {
             echo "::error::Wrapper JAR generation failed."
             exit 1
-          fi
+          }
 
-          if [ ! -f gradlew ]; then
+          test -f gradlew || {
             echo "::error::Gradle launcher generation failed."
             exit 1
-          fi
+          }
 
           chmod +x gradlew
-
-          ls -lh gradle/wrapper/
           ./gradlew --version
 
-      # 9. Android SDK
+      # 9. Setup Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      # 10. Install SDK
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-          yes | sdkmanager --licenses >/dev/null || true
-
-      # 11. Validate Gradle
-      - name: Validate Gradle configuration
+      # 10. Detect Android SDK requirements
+      - name: Detect Android SDK requirements
+        id: android-sdk
         working-directory: ${{ env.PROJECT_ROOT }}
         shell: bash
         run: |
           set -euo pipefail
 
+          BUILD_FILE="app/build.gradle"
+
+          if [ -f app/build.gradle.kts ]; then
+            BUILD_FILE="app/build.gradle.kts"
+          fi
+
+          COMPILE_SDK=""
+
+          # Groovy and Kotlin DSL common forms
+          COMPILE_SDK="$(
+            grep -Eo 'compileSdk(Version)?[[:space:]]*(=|[[:space:]])[[:space:]]*[0-9]+' \
+              "$BUILD_FILE" |
+            grep -Eo '[0-9]+' |
+            head -1 || true
+          )"
+
+          if [ -z "$COMPILE_SDK" ]; then
+            echo "::error::Could not detect numeric compileSdk from $BUILD_FILE."
+            echo "Please review the Android Gradle configuration."
+            exit 1
+          fi
+
+          echo "compile_sdk=$COMPILE_SDK" >> "$GITHUB_OUTPUT"
+          echo "Detected compileSdk: $COMPILE_SDK"
+
+      # 11. Install Android SDK packages
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SDK_PACKAGES=(
+            "platform-tools"
+            "platforms;android-${{ steps.android-sdk.outputs.compile_sdk }}"
+          )
+
+          sdkmanager --install "${SDK_PACKAGES[@]}"
+
+          yes | sdkmanager --licenses >/dev/null || true
+
+      # 12. Validate Gradle
+      - name: Validate Gradle configuration
+        working-directory: ${{ env.PROJECT_ROOT }}
+        shell: bash
+        run: |
+          set -euo pipefail
           ./gradlew --no-daemon tasks --all
 
-      # 12. Unit tests
+      # 13. Unit tests
       - name: Run unit tests
         id: tests
         working-directory: ${{ env.PROJECT_ROOT }}
         shell: bash
         run: |
           set -euo pipefail
+          ./gradlew --no-daemon testDebugUnitTest --stacktrace
 
-          ./gradlew --no-daemon \
-            testDebugUnitTest \
-            --stacktrace
-
-      # 13. Lint
+      # 14. Lint
       - name: Run Android Lint
         id: lint
         working-directory: ${{ env.PROJECT_ROOT }}
         shell: bash
         run: |
           set -euo pipefail
+          ./gradlew --no-daemon lintDebug --stacktrace
 
-          ./gradlew --no-daemon \
-            lintDebug \
-            --stacktrace
-
-      # 14. Build APK
+      # 15. Build APK
       - name: Build Debug APK
         id: build
         working-directory: ${{ env.PROJECT_ROOT }}
         shell: bash
         run: |
           set -euo pipefail
+          ./gradlew --no-daemon assembleDebug --stacktrace
 
-          ./gradlew --no-daemon \
-            assembleDebug \
-            --stacktrace
-
-      # 15. Find APK
+      # 16. Locate APK
       - name: Locate generated APK
         id: apk
         if: always() && steps.build.outcome == 'success'
@@ -251,27 +280,22 @@ jobs:
         run: |
           set -euo pipefail
 
-          APK="$(find "$PROJECT_ROOT" \
-            -type f \
-            -path '*/build/outputs/apk/debug/*.apk' \
-            -print -quit)"
+          APK="$(
+            find "$PROJECT_ROOT" \
+              -type f \
+              -path '*/build/outputs/apk/debug/*.apk' \
+              -print -quit
+          )"
 
           if [ -z "$APK" ]; then
             echo "::error::Build succeeded but APK was not found."
-
-            find "$PROJECT_ROOT" \
-              -type d \
-              -path '*/build/outputs/*' -print || true
-
             exit 1
           fi
 
           echo "path=$APK" >> "$GITHUB_OUTPUT"
-
-          echo "APK generated successfully:"
           ls -lh "$APK"
 
-      # 16. Upload APK
+      # 17. Upload APK
       - name: Upload Debug APK
         if: steps.apk.outcome == 'success'
         uses: actions/upload-artifact@v6
@@ -281,7 +305,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # 17. Upload reports
+      # 18. Upload reports
       - name: Upload test and lint reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -293,7 +317,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # 18. Summary
+      # 19. Summary
       - name: Generate CI summary
         if: always()
         shell: bash
@@ -310,6 +334,7 @@ jobs:
             echo "| Step | Result |"
             echo "|---|---|"
             echo "| Wrapper Repair | ${{ steps.wrapper.outcome }} |"
+            echo "| Android SDK Setup | ${{ steps.android-sdk.outcome }} |"
             echo "| Unit Tests | ${{ steps.tests.outcome }} |"
             echo "| Lint | ${{ steps.lint.outcome }} |"
             echo "| Debug Build | ${{ steps.build.outcome }} |"

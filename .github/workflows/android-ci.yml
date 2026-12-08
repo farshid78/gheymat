@@ -1,0 +1,179 @@
+name: Gheymat Android CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gheymat-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Extract, Validate and Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Locate ZIP archive
+        id: locate
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t FILES < <(
+            find . -maxdepth 3 -type f -iname "*.zip" \
+              ! -path "./.git/*" | sort
+          )
+
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "::error::No ZIP archive found in repository."
+            exit 1
+          fi
+
+          if [ "${#FILES[@]}" -gt 1 ]; then
+            echo "::error::Multiple ZIP archives found. Keep only the intended project ZIP."
+            printf '%s\n' "${FILES[@]}"
+            exit 1
+          fi
+
+          echo "zip=${FILES[0]}" >> "$GITHUB_OUTPUT"
+          echo "Found: ${FILES[0]}"
+
+      - name: Extract project ZIP
+        run: |
+          set -euo pipefail
+
+          mkdir -p extracted
+          unzip -q "${{ steps.locate.outputs.zip }}" -d extracted
+
+          echo "Extracted files:"
+          find extracted -maxdepth 4 -type f | head -200
+
+      - name: Locate Android project root
+        id: project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t ROOTS < <(
+            find extracted -type f \
+              \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
+              -printf '%h\n' | sort -u
+          )
+
+          if [ "${#ROOTS[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one Gradle project root."
+            printf '%s\n' "${ROOTS[@]}"
+            exit 1
+          fi
+
+          ROOT="${ROOTS[0]}"
+
+          if [ ! -d "$ROOT/app" ]; then
+            echo "::error::Android app module not found."
+            exit 1
+          fi
+
+          echo "root=$ROOT" >> "$GITHUB_OUTPUT"
+
+      - name: Validate project files
+        working-directory: ${{ steps.project.outputs.root }}
+        run: |
+          set -euo pipefail
+
+          test -f app/build.gradle.kts -o -f app/build.gradle
+          test -f app/src/main/AndroidManifest.xml
+
+          echo "Android project structure validated."
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare Gradle Wrapper
+        working-directory: ${{ steps.project.outputs.root }}
+        run: |
+          set -euo pipefail
+
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+          elif [ -f gradle/wrapper/gradle-wrapper.jar ] && \
+               [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+            echo "Wrapper files found but gradlew is missing."
+            exit 1
+          else
+            echo "::error::Official Gradle Wrapper is missing."
+            exit 1
+          fi
+
+      - name: Run Unit Tests
+        working-directory: ${{ steps.project.outputs.root }}
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Run Android Lint
+        working-directory: ${{ steps.project.outputs.root }}
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: Build Debug APK
+        working-directory: ${{ steps.project.outputs.root }}
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gheymat-debug-apk-${{ github.run_number }}
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Test and Lint Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gheymat-test-reports-${{ github.run_number }}
+          path: |
+            extracted/**/app/build/reports/**
+            extracted/**/app/build/test-results/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Build Summary
+        if: always()
+        run: |
+          {
+            echo "## Gheymat CI Report"
+            echo ""
+            echo "- Repository: $GITHUB_REPOSITORY"
+            echo "- Branch: $GITHUB_REF_NAME"
+            echo "- Run: $GITHUB_RUN_NUMBER"
+            echo "- Commit: $GITHUB_SHA"
+            echo ""
+            echo "Check the job steps and uploaded artifacts for results."
+          } >> "$GITHUB_STEP_SUMMARY"

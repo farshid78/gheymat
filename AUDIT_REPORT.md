@@ -1,7 +1,7 @@
 # گزارش ممیزی کامل قیمت‌یاب (Gheymat)
 
 تاریخ: ۲۰۲۶-۱۲-۰۹ · شاخه: `main` · Commit پایه: `3d471ee`
-وضعیت Git در پایان: Commitهای `42904f8`، `f686b88` و `3439576` روی `main`؛ Push شد. CI سبز است.
+وضعیت Git در پایان: Commitهای `42904f8` تا `97ed6da` روی `main`؛ Push شد. CI سبز است.
 
 ---
 
@@ -15,7 +15,7 @@
 | Android | پوستهٔ WebView داخل `Gheymat-Stage1.zip` (Kotlin، AGP 8.5.2، Gradle 8.7، compileSdk 34، minSdk 24). |
 | ذخیره‌سازی | IndexedDB نسخهٔ ۴ + fallback در حافظه؛ تنظیمات در localStorage. |
 | منابع داده | فقط منبع Mock («mock-demo»). Digikala/Torob/Emalls صریحاً `unsupported`. |
-| تست | ۶۶ تست Node (`node --test`) در ۱۰ فایل + یک spec پلی‌رایت که اجرا نمی‌شود. |
+| تست | ۶۷ تست Node (`node --test`) در ۱۰ فایل + یک spec پلی‌رایت که اجرا نمی‌شود. |
 | CI | یک workflow: `Gheymat - Validate and Build`. |
 | مستندات | README و PROGRESS_CHECKLIST قدیمی و نادرست بودند (HTML تک‌فایل، ۶۳ تست، «همه‌چیز کامل»). |
 
@@ -55,8 +55,8 @@
 
 | تست | نتیجه |
 |---|---|
-| `node --test tests/*.test.js` (ریشه) | **۶۶/۶۶ Pass** |
-| همان تست‌ها از نسخهٔ استخراج‌شدهٔ ZIP | **۶۶/۶۶ Pass** |
+| `node --test tests/*.test.js` (ریشه) | **۶۷/۶۷ Pass** |
+| همان تست‌ها از نسخهٔ استخراج‌شدهٔ ZIP | **۶۷/۶۷ Pass** |
 | `node --check` روی ۱۱ فایل JS | Pass |
 | تحلیل YAML با پارسر | Pass |
 | هم‌خوانی ۱۱ asset با سورس | Pass |
@@ -274,7 +274,7 @@
 | B-20 | P2 | مقایسهٔ گروهی، صفحهٔ جزئیات محصول، «ارزان‌ترین»، فیلتر و مرتب‌سازی وجود ندارد. فقط فهرست پیشنهادها. | Not Implemented |
 | B-21 | P2 | هر جستجو یک رکورد قیمت جدید می‌سازد، حتی با مقدار یکسان. سیاست dedup/retention ندارد. | Unfixed (نیازمند تصمیم) |
 | B-22 | P3 | `FX` تکراری در `gheymat-domain.js:33` و `gheymat-collector.js:41` با نرخ ثابت USD/EUR. | Unfixed |
-| B-23 | P3 | `PriceHistory.min/max/avg` از `amount` استفاده می‌کند نه `amountIRR`. | Unfixed (Logic Only) |
+| B-23 | P3 | `PriceHistory.min/max/avg` از `amount` استفاده می‌کند نه `amountIRR`. | Fixed (تست مختلط + asset داخل APK) |
 | B-24 | P3 | کارت هشدار شناسهٔ خام (`p_گوشی_نمونه`) را نشان می‌دهد. | Unfixed |
 | B-25 | P3 | i18n فقط nav و چند رشته؛ باقی UI فارسی است. | Partially Working |
 | B-26 | P3 | CSP شامل `script-src 'unsafe-inline'` و `connect-src *` است. | Unfixed (سازگاری file://) |
@@ -349,6 +349,7 @@
 
 - بررسی APK: ZIP سالم؛ `classes.dex` + `classes2.dex` + `classes3.dex`؛ `resources.arsc`؛ ۱۱ asset دقیقاً برابر سورس؛ `AndroidManifest` شامل `com.farshid78.gheymat`، `0.9.0`، `MainActivity` و `INTERNET`؛ Dex شامل `WebViewAssetLoader` و `appassets.androidplatform.net`.
 - `versionCode 9` از `build.gradle` خوانده شده و در باینری Manifest عدد است؛ جدا استخراج نشد.
+- اجرای بعدی **`48424125793`** روی `97ed6da` (رفع B-23) هم **۱۸/۱۸ Step موفق** بود. Artifact APK: `16345290118`، ۲٬۹۶۳٬۳۹۵ بایت. `assets/gheymat-domain.js` داخل همان APK با سورس یکسان است و اجرای آن asset مقدار min/max/avg را **۱۰۰/۵۰۰/۳۰۰** داد.
 - نصب/اجرا روی دستگاه یا Emulator: **Not Tested** (SDK/Emulator محلی نیست).
 
 ## G. نسخهٔ HTML
@@ -374,7 +375,7 @@
 
 **PASS WITH LIMITATIONS**
 
-- هستهٔ وب: ۶۶/۶۶ تست Node و ۲۳/۲۳ تست واقعی مرورگر.
+- هستهٔ وب: ۶۷/۶۷ تست Node و ۲۳/۲۳ تست واقعی مرورگر.
 - CI: اجرای واقعی `48422070952` موفق؛ APK و HTML ساخته و دانلود شدند.
 - APK: بستهٔ سالم، ۱۱ asset هم‌خوان با سورس، Package و نسخهٔ درست.
 - **Android Runtime: NOT VERIFIED** — APK نصب و اجرا نشد (بدون Emulator/ADB).

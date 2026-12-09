@@ -75,7 +75,9 @@
     }
     .status-pill { display: inline-block; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
     footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 16px; }
-    @media (max-width: 600px) {
+        .spinner { width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; margin: 0 auto 8px; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 600px) {
       header.app-header h1 { font-size: 1.05rem; }
       nav.tabs button { padding: 6px 10px; font-size: 0.9rem; }
     }
@@ -111,20 +113,30 @@
 
       var STORAGE_THEME = "gheymat.theme";
       var STORAGE_SETTINGS = "gheymat.settings";
-
       var state = {
         route: "home",
         theme: "light",
         settings: { language: "fa", currency: "IRR" },
         watchlist: [],
         alerts: [],
-        sources: []
+        sources: [],
+        search: { query: "", results: [], loading: false, error: null },
+        db: null,
+        repos: null,
+        loading: false
       };
+
+      function $(id) { return document.getElementById(id); }
+      function escapeHtml(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
 
       function loadSettings() {
         try {
           var raw = localStorage.getItem(STORAGE_SETTINGS);
-          if (raw) state.settings = JSON.parse(raw);
+          if (raw) state.settings = Object.assign({ language: "fa", currency: "IRR" }, JSON.parse(raw));
         } catch (e) { /* ignore corrupted */ }
         try {
           var t = localStorage.getItem(STORAGE_THEME);
@@ -138,7 +150,7 @@
 
       function applyTheme() {
         document.documentElement.setAttribute("data-theme", state.theme);
-        var btn = document.getElementById("themeToggle");
+        var btn = $("themeToggle");
         if (btn) btn.textContent = state.theme === "dark" ? "روشن" : "تاریک";
       }
 
@@ -148,14 +160,72 @@
         applyTheme();
       }
 
-      function escapeHtml(s) {
-        return String(s == null ? "" : s)
-          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      function formatMoney(amount, currency) {
+        try {
+          return new Intl.NumberFormat("fa-IR").format(Math.round(amount)) + " " + (currency || state.settings.currency);
+        } catch (e) {
+          return Math.round(amount) + " " + (currency || state.settings.currency);
+        }
       }
 
+      function spinner() {
+        return "<div class='empty' role='status' aria-live='polite'><div class='spinner' aria-hidden='true'></div><p>در حال بارگذاری…</p></div>";
+      }
+
+      function errorState(msg) {
+        return "<div class='empty' role='alert'><h3>خطا</h3><p>" + escapeHtml(msg || "مشکلی رخ داد.") + "</p></div>";
+      }
+
+      function emptyState(title, msg) {
+        return "<div class='empty'><h3>" + escapeHtml(title) + "</h3><p>" + escapeHtml(msg) + "</p></div>";
+      }
+
+      // ---- Storage init ----
+      function initStorage() {
+        var S = (window.Gheymat && window.Gheymat.Storage);
+        if (!S) return Promise.resolve();
+        var driver = new S.IndexedDbDriver("gheymat");
+        return driver.open().then(function (ok) {
+          state.db = driver;
+          state.repos = S.createRepositories(driver);
+          return state.repos;
+        }).catch(function () {
+          // fallback in-memory
+          var mem = new S.InMemoryDriver();
+          state.db = mem;
+          state.repos = S.createRepositories(mem);
+          return state.repos;
+        });
+      }
+
+      function loadWatchlist() {
+        if (!state.repos) return Promise.resolve([]);
+        return state.repos.watchlist.findAll().then(function (items) {
+          state.watchlist = items || [];
+          return state.watchlist;
+        }).catch(function () { state.watchlist = []; return []; });
+      }
+
+      function loadAlerts() {
+        if (!state.repos) return Promise.resolve([]);
+        return state.repos.alerts.findAll().then(function (items) {
+          state.alerts = items || [];
+          return state.alerts;
+        }).catch(function () { state.alerts = []; return []; });
+      }
+
+      function loadSources() {
+        var S = window.Gheymat && window.Gheymat.Sources;
+        if (S) state.sources = S.listSources();
+        else state.sources = [];
+      }
+
+      // ---- Views ----
       var views = {
         home: function () {
+          var wCount = state.watchlist.length;
+          var aCount = state.alerts.length;
+          var srcCount = state.sources.length;
           return (
             "<section>" +
             "<h2>خوش آمدید</h2>" +
@@ -163,76 +233,124 @@
             "<div class='card'>" +
             "<strong>وضعیت</strong>" +
             "<div class='row' style='margin-top:8px'>" +
-            "<span class='status-pill'>نسخه 0.1.0</span>" +
+            "<span class='status-pill'>نسخه 0.9.0</span>" +
             "<span class='status-pill'>ذخیره‌سازی محلی</span>" +
             "<span class='status-pill'>بدون سرور</span>" +
+            "<span class='status-pill'>علاقه‌مندی‌ها: " + wCount + "</span>" +
+            "<span class='status-pill'>هشدارها: " + aCount + "</span>" +
+            "<span class='status-pill'>منابع: " + srcCount + "</span>" +
             "</div>" +
             "</div>" +
             "<div class='card'>" +
-            "<strong>گام‌های بعدی</strong>" +
+            "<strong>راهنما</strong>" +
             "<ul>" +
-            "<li>مدل‌های داده و پایگاه داده محلی</li>" +
-            "<li>منابع و جمع‌آوری قیمت</li>" +
-            "<li>موتور تطبیق محصولات</li>" +
+            "<li>برای جستجو، به تب «جستجو» بروید.</li>" +
+            "<li>محصولات را به علاقه‌مندی‌ها اضافه کنید.</li>" +
+            "<li>در تب «هشدارها» هدف قیمت تعیین کنید.</li>" +
             "</ul>" +
             "</div>" +
             "</section>"
           );
         },
         search: function () {
-          return (
-            "<section>" +
-            "<h2>جستجو</h2>" +
-            "<div class='row' style='margin-bottom:12px'>" +
-            "<input id='searchInput' type='search' placeholder='نام محصول را وارد کنید…' />" +
-            "<button id='searchBtn' class='btn primary' type='button'>جستجو</button>" +
-            "</div>" +
-            "<div id='searchResults' class='empty'>" +
-            "<h3>نتیجه‌ای نیست</h3>" +
-            "<p>برای شروع، نام محصول را جستجو کنید.</p>" +
-            "</div>" +
-            "</section>"
-          );
+          var s = state.search;
+          var html = "<section><h2>جستجو</h2>";
+          html += "<div class='row' style='margin-bottom:12px'>";
+          html += "<input id='searchInput' type='search' placeholder='نام محصول را وارد کنید…' value='" + escapeHtml(s.query) + "' aria-label='جستجو' />";
+          html += "<button id='searchBtn' class='btn primary' type='button'>جستجو</button>";
+          html += "</div>";
+          if (s.loading) {
+            html += spinner();
+          } else if (s.error) {
+            html += errorState(s.error);
+          } else if (s.results && s.results.length) {
+            html += "<div id='searchResults'>";
+            s.results.forEach(function (r) {
+              var item = r;
+              html += "<div class='card'>";
+              html += "<strong>" + escapeHtml(item.name || item.productName || "محصول") + "</strong>";
+              if (item.brand) html += " <span class='status-pill'>" + escapeHtml(item.brand) + "</span>";
+              html += "<div style='color:var(--muted);font-size:.9rem;margin-top:4px'>";
+              html += "قیمت: " + formatMoney(item.amountIRR || item.amount, item.currency);
+              if (item.sellerName) html += " — فروشنده: " + escapeHtml(item.sellerName);
+              if (item.sourceId) html += " — منبع: " + escapeHtml(item.sourceId);
+              html += "</div>";
+              html += "<div class='row' style='margin-top:8px'>";
+              html += "<button class='btn' type='button' data-action='watch' data-id='" + escapeHtml(item.productId || item.name) + "' data-name='" + escapeHtml(item.name || item.productName) + "'>افزودن به علاقه‌مندی‌ها</button>";
+              html += "<button class='btn' type='button' data-action='alert' data-id='" + escapeHtml(item.productId || item.name) + "' data-name='" + escapeHtml(item.name || item.productName) + "'>هشدار قیمت</button>";
+              html += "</div>";
+              html += "</div>";
+            });
+            html += "</div>";
+          } else {
+            html += "<div id='searchResults' class='empty'><h3>نتیجه‌ای نیست</h3><p>برای شروع، نام محصول را جستجو کنید.</p></div>";
+          }
+          html += "</section>";
+          return html;
         },
         watchlist: function () {
-          return (
-            "<section>" +
-            "<h2>علاقه‌مندی‌ها</h2>" +
-            "<div id='watchlistContent' class='empty'>" +
-            "<h3>لیست خالی است</h3>" +
-            "<p>محصولاتی که دنبال می‌کنید اینجا نمایش داده می‌شوند.</p>" +
-            "</div>" +
-            "</section>"
-          );
+          var items = state.watchlist || [];
+          if (!items.length) {
+            return "<section><h2>علاقه‌مندی‌ها</h2>" + emptyState("لیست خالی است", "محصولاتی که دنبال می‌کنید اینجا نمایش داده می‌شوند.") + "</section>";
+          }
+          var html = "<section><h2>علاقه‌مندی‌ها</h2>";
+          items.forEach(function (w) {
+            html += "<div class='card'>";
+            html += "<strong>" + escapeHtml(w.name || w.productName || "محصول") + "</strong>";
+            html += "<div style='color:var(--muted);font-size:.9rem;margin-top:4px'>";
+            if (w.amount != null) html += "آخرین قیمت: " + formatMoney(w.amountIRR || w.amount, w.currency);
+            if (w.sellerName) html += " — " + escapeHtml(w.sellerName);
+            html += "</div>";
+            html += "<div class='row' style='margin-top:8px'>";
+            html += "<button class='btn' type='button' data-action='removeWatch' data-id='" + escapeHtml(w.productId) + "'>حذف</button>";
+            html += "</div>";
+            html += "</div>";
+          });
+          html += "</section>";
+          return html;
         },
         alerts: function () {
-          return (
-            "<section>" +
-            "<h2>هشدارهای قیمت</h2>" +
-            "<div class='empty'>" +
-            "<h3>هشداری ثبت نشده</h3>" +
-            "<p>برای دریافت هشدار، یک محصول را به علاقه‌مندی‌ها اضافه کنید و هدف قیمت تعیین کنید.</p>" +
-            "</div>" +
-            "</section>"
-          );
+          var items = state.alerts || [];
+          if (!items.length) {
+            return "<section><h2>هشدارهای قیمت</h2>" + emptyState("هشداری ثبت نشده", "برای دریافت هشدار، یک محصول را به علاقه‌مندی‌ها اضافه کنید و هدف قیمت تعیین کنید.") + "</section>";
+          }
+          var html = "<section><h2>هشدارهای قیمت</h2>";
+          items.forEach(function (a) {
+            html += "<div class='card'>";
+            html += "<strong>" + escapeHtml(a.productId || "محصول") + "</strong>";
+            html += " <span class='status-pill'>" + escapeHtml(a.type) + "</span>";
+            if (a.targetPrice != null) html += " <span class='status-pill'>هدف: " + formatMoney(a.targetPrice, "IRR") + "</span>";
+            if (a.triggered) html += " <span class='status-pill' style='background:var(--danger);color:#fff'>فعال شد</span>";
+            html += "<div class='row' style='margin-top:8px'>";
+            html += "<button class='btn' type='button' data-action='toggleAlert' data-id='" + escapeHtml(a.id) + "'>" + (a.enabled ? "غیرفعال" : "فعال") + "</button>";
+            html += "<button class='btn' type='button' data-action='deleteAlert' data-id='" + escapeHtml(a.id) + "'>حذف</button>";
+            html += "</div>";
+            html += "</div>";
+          });
+          html += "</section>";
+          return html;
         },
         sources: function () {
-          return (
-            "<section>" +
-            "<h2>منابع داده</h2>" +
-            "<div class='empty'>" +
-            "<h3>منبعی ثبت نشده</h3>" +
-            "<p>منابع در مراحل بعدی اضافه می‌شوند.</p>" +
-            "</div>" +
-            "</section>"
-          );
+          var list = state.sources || [];
+          if (!list.length) {
+            return "<section><h2>منابع داده</h2>" + emptyState("منبعی ثبت نشده", "منابع در مراحل بعدی اضافه می‌شوند.") + "</section>";
+          }
+          var html = "<section><h2>منابع داده</h2>";
+          list.forEach(function (s) {
+            html += "<div class='card'>";
+            html += "<strong>" + escapeHtml(s.name) + "</strong>";
+            html += " <span class='status-pill'>" + escapeHtml(s.status) + "</span>";
+            if (!s.enabled) html += " <span class='status-pill' style='background:var(--muted);color:#fff'>غیرفعال</span>";
+            html += "</div>";
+          });
+          html += "</section>";
+          return html;
         },
         settings: function () {
           return (
-            "<section>" +
-            "<h2>تنظیمات</h2>" +
+            "<section><h2>تنظیمات</h2>" +
             "<div class='card'>" +
-            "<label>زبان</label>" +
+            "<label for='langSelect'>زبان</label>" +
             "<div class='row' style='margin-top:6px'>" +
             "<select id='langSelect'>" +
             "<option value='fa'>فارسی</option>" +
@@ -241,7 +359,7 @@
             "</div>" +
             "</div>" +
             "<div class='card'>" +
-            "<label>پول</label>" +
+            "<label for='currencySelect'>پول</label>" +
             "<div class='row' style='margin-top:6px'>" +
             "<select id='currencySelect'>" +
             "<option value='IRR'>ریال</option>" +
@@ -250,6 +368,7 @@
             "</div>" +
             "</div>" +
             "<div class='card'>" +
+            "<button id='exportBtn' class='btn' type='button'>خروجی داده‌ها (JSON)</button> " +
             "<button id='clearDataBtn' class='btn' type='button'>پاک‌سازی داده‌های محلی</button>" +
             "</div>" +
             "</section>"
@@ -258,7 +377,7 @@
       };
 
       function render() {
-        var view = document.getElementById("view");
+        var view = $("view");
         var fn = views[state.route] || views.home;
         view.innerHTML = fn();
         document.querySelectorAll("#tabs button").forEach(function (b) {
@@ -269,37 +388,179 @@
 
       function bindViewEvents() {
         if (state.route === "search") {
-          var btn = document.getElementById("searchBtn");
+          var btn = $("searchBtn");
           if (btn) btn.addEventListener("click", doSearch);
-          var input = document.getElementById("searchInput");
-          if (input) input.addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+          var input = $("searchInput");
+          if (input) {
+            input.addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+            input.focus();
+          }
+          // action buttons
+          document.querySelectorAll("[data-action='watch']").forEach(function (b) {
+            b.addEventListener("click", function () {
+              var id = b.getAttribute("data-id");
+              var name = b.getAttribute("data-name");
+              addToWatchlist(id, name);
+            });
+          });
+          document.querySelectorAll("[data-action='alert']").forEach(function (b) {
+            b.addEventListener("click", function () {
+              var id = b.getAttribute("data-id");
+              createAlertPrompt(id);
+            });
+          });
+        }
+        if (state.route === "watchlist") {
+          document.querySelectorAll("[data-action='removeWatch']").forEach(function (b) {
+            b.addEventListener("click", function () {
+              var id = b.getAttribute("data-id");
+              removeWatchlist(id);
+            });
+          });
+        }
+        if (state.route === "alerts") {
+          document.querySelectorAll("[data-action='toggleAlert']").forEach(function (b) {
+            b.addEventListener("click", function () {
+              var id = b.getAttribute("data-id");
+              toggleAlert(id);
+            });
+          });
+          document.querySelectorAll("[data-action='deleteAlert']").forEach(function (b) {
+            b.addEventListener("click", function () {
+              var id = b.getAttribute("data-id");
+              deleteAlert(id);
+            });
+          });
         }
         if (state.route === "settings") {
-          var lang = document.getElementById("langSelect");
+          var lang = $("langSelect");
           if (lang) { lang.value = state.settings.language; lang.addEventListener("change", function () { state.settings.language = lang.value; saveSettings(); }); }
-          var cur = document.getElementById("currencySelect");
+          var cur = $("currencySelect");
           if (cur) { cur.value = state.settings.currency; cur.addEventListener("change", function () { state.settings.currency = cur.value; saveSettings(); }); }
-          var clear = document.getElementById("clearDataBtn");
-          if (clear) clear.addEventListener("click", function () {
-            try { localStorage.clear(); } catch (e) { /* ignore */ }
-            state.watchlist = []; state.alerts = [];
-            alert("داده‌های محلی پاک شد.");
-          });
+          var exportBtn = $("exportBtn");
+          if (exportBtn) exportBtn.addEventListener("click", exportData);
+          var clear = $("clearDataBtn");
+          if (clear) clear.addEventListener("click", clearData);
         }
       }
 
       function doSearch() {
-        var input = document.getElementById("searchInput");
+        var input = $("searchInput");
         var q = input ? input.value.trim() : "";
-        var box = document.getElementById("searchResults");
-        if (!box) return;
+        state.search.query = q;
         if (!q) {
-          box.className = "empty";
-          box.innerHTML = "<h3>نتیجه‌ای نیست</h3><p>لطفاً نام محصول را وارد کنید.</p>";
+          state.search.results = [];
+          state.search.error = "لطفاً نام محصول را وارد کنید.";
+          render();
           return;
         }
-        box.className = "";
-        box.innerHTML = "<div class='card'><strong>" + escapeHtml(q) + "</strong><div style='color:var(--muted);font-size:.9rem;margin-top:4px'>جستجوی آنلاین در مراحل بعدی اضافه می‌شود. فعلاً فقط جستجوی محلی پشتیبانی می‌شود.</div></div>";
+        state.search.loading = true;
+        state.search.error = null;
+        render();
+        var S = window.Gheymat && window.Gheymat.Sources;
+        var C = window.Gheymat && window.Gheymat.Collector;
+        var adapters = S ? S.buildAdapters() : [];
+        var pipeline = C ? new C.CollectionPipeline(adapters) : null;
+        var run = pipeline ? pipeline.run(q) : Promise.resolve({ items: [] });
+        run.then(function (out) {
+          var items = (out && out.items) ? out.items : [];
+          // matching + dedup
+          var M = window.Gheymat && window.Gheymat.Matching;
+          if (M) items = M.dedupePrices(items);
+          state.search.results = items;
+          state.search.loading = false;
+          render();
+        }).catch(function (e) {
+          state.search.loading = false;
+          state.search.error = (e && e.message) ? e.message : "خطا در جستجو.";
+          render();
+        });
+      }
+
+      function addToWatchlist(id, name) {
+        if (!id) return;
+        var item = { productId: id, name: name, addedAt: new Date().toISOString() };
+        if (state.repos) {
+          state.repos.watchlist.save(item).then(function () { return loadWatchlist(); }).then(function () { render(); });
+        } else {
+          if (!state.watchlist.some(function (w) { return w.productId === id; })) state.watchlist.push(item);
+          render();
+        }
+      }
+
+      function removeWatchlist(id) {
+        if (state.repos) {
+          state.repos.watchlist.delete(id).then(function () { return loadWatchlist(); }).then(function () { render(); });
+        } else {
+          state.watchlist = state.watchlist.filter(function (w) { return w.productId !== id; });
+          render();
+        }
+      }
+
+      function createAlertPrompt(id) {
+        var target = prompt("هدف قیمت (ریال)؟");
+        if (target === null) return;
+        var num = Number(target);
+        if (isNaN(num)) { alert("عدد نامعتبر."); return; }
+        var A = window.Gheymat && window.Gheymat.Alerts;
+        var alertObj = A ? A.createAlert({ productId: id, type: "target", targetPrice: num }) : { id: "a", productId: id, type: "target", targetPrice: num, enabled: true, triggered: false };
+        if (state.repos) {
+          state.repos.alerts.save(alertObj).then(function () { return loadAlerts(); }).then(function () { render(); });
+        } else {
+          state.alerts.push(alertObj);
+          render();
+        }
+      }
+
+      function toggleAlert(id) {
+        var a = state.alerts.find(function (x) { return x.id === id; });
+        if (!a) return;
+        a.enabled = !a.enabled;
+        if (state.repos) {
+          state.repos.alerts.save(a).then(function () { return loadAlerts(); }).then(function () { render(); });
+        } else {
+          render();
+        }
+      }
+
+      function deleteAlert(id) {
+        if (state.repos) {
+          state.repos.alerts.delete(id).then(function () { return loadAlerts(); }).then(function () { render(); });
+        } else {
+          state.alerts = state.alerts.filter(function (x) { return x.id !== id; });
+          render();
+        }
+      }
+
+      function exportData() {
+        var data = { settings: state.settings, watchlist: state.watchlist, alerts: state.alerts, exportedAt: new Date().toISOString() };
+        if (window.Gheymat && window.Gheymat.Storage && window.Gheymat.Storage.downloadExport && state.db) {
+          window.Gheymat.Storage.downloadExport(state.db);
+        } else {
+          var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+          downloadBlob(blob, "gheymat-export.json");
+        }
+      }
+
+      function downloadBlob(blob, name) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function clearData() {
+        if (!confirm("همه داده‌های محلی پاک شوند؟")) return;
+        try { localStorage.clear(); } catch (e) { /* ignore */ }
+        if (state.repos) {
+          // best-effort: delete all items
+          try { state.repos.watchlist.findAll().then(function (ws) { (ws||[]).forEach(function (w){ state.repos.watchlist.delete(w.id); }); }); } catch(e){}
+          try { state.repos.alerts.findAll().then(function (as) { (as||[]).forEach(function (a){ state.repos.alerts.delete(a.id); }); }); } catch(e){}
+        }
+        state.watchlist = []; state.alerts = [];
+        state.search = { query: "", results: [], loading: false, error: null };
+        render();
       }
 
       function setRoute(route) {
@@ -315,15 +576,29 @@
       }
 
       function init() {
+        
         loadSettings();
         applyTheme();
-        var toggle = document.getElementById("themeToggle");
-        if (toggle) toggle.addEventListener("click", toggleTheme);
-        document.querySelectorAll("#tabs button").forEach(function (b) {
-          b.addEventListener("click", function () { setRoute(b.getAttribute("data-route")); });
+        loadSources();
+        initStorage().then(function () {
+          return Promise.all([loadWatchlist(), loadAlerts()]);
+        }).then(function () {
+          var toggle = $("themeToggle");
+          if (toggle) toggle.addEventListener("click", toggleTheme);
+          document.querySelectorAll("#tabs button").forEach(function (b) {
+            b.addEventListener("click", function () { setRoute(b.getAttribute("data-route")); });
+          });
+          window.addEventListener("hashchange", onHashChange);
+          onHashChange();
+        }).catch(function () {
+          var toggle = $("themeToggle");
+          if (toggle) toggle.addEventListener("click", toggleTheme);
+          document.querySelectorAll("#tabs button").forEach(function (b) {
+            b.addEventListener("click", function () { setRoute(b.getAttribute("data-route")); });
+          });
+          window.addEventListener("hashchange", onHashChange);
+          onHashChange();
         });
-        window.addEventListener("hashchange", onHashChange);
-        onHashChange();
       }
 
       if (document.readyState === "loading") {
@@ -333,6 +608,7 @@
       }
     })();
   </script>
+
   <script id="gheymat-domain">
   (function () {
     "use strict";

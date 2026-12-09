@@ -7,6 +7,7 @@ const vm = require("node:vm");
 function loadDomain() {
   const candidates = [
     path.join(__dirname, "..", "app", "src", "main", "assets", "index.html"),
+    path.join(__dirname, "..", "index.html"),
     path.join(__dirname, "..", "gheymat", "index.html")
   ];
   const htmlPath = candidates.find(function (p) { return fs.existsSync(p); });

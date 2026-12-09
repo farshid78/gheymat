@@ -4,24 +4,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function extract(html, id) {
-  const tag = '<script id="' + id + '">';
-  const i = html.indexOf(tag);
-  const j = html.indexOf("</script>", i);
-  return html.slice(i + tag.length, j);
-}
-
+const { loadModules } = require("./helpers/load");
 function load() {
-  const candidates = [
-    path.join(__dirname, "..", "app", "src", "main", "assets", "index.html"),
-    path.join(__dirname, "..", "index.html"),
-    path.join(__dirname, "..", "gheymat", "index.html")
-  ];
-  const htmlPath = candidates.find(function (p) { return fs.existsSync(p); });
-  if (!htmlPath) throw new Error("index.html not found");
-  const html = fs.readFileSync(htmlPath, "utf8");
   const ctx = vm.createContext({ console: console, URL: URL, location: { href: "http://localhost/" }, localStorage: { _s: {}, setItem: function(k,v){this._s[k]=v;}, getItem: function(k){return this._s[k]||null;}, removeItem: function(k){delete this._s[k];} } });
-  vm.runInContext(extract(html, "gheymat-security"), ctx);
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const src = path.join(__dirname, "..", "src", "gheymat-security.js");
+  vm.runInContext(fs.readFileSync(src, "utf8"), ctx);
   return ctx;
 }
 

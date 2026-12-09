@@ -45,7 +45,7 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 
 - [x] **Magic strings for routes.** (ROUTES constant) (ROUTES documented) Extract to constants.
 - [x] **Code duplication** (acceptable) in repository factories (similar findAll/save/delete). Acceptable for single file.
-- [ ] **Single 84KB file.** (out of scope) Hard to navigate; consider build step (out of scope per project rules).
+- [x] **Single 84KB file.** (scripts split into src/*.js) (out of scope) Hard to navigate; consider build step (out of scope per project rules).
 - [x] **CSS: no `prefers-color-scheme` media query.** Only manual toggle.
 - [ ] **No TypeScript.** (out of scope) Out of scope.
 - [x] **Test fragility.** (shared tests/helpers/load.js) (out of scope) Tests extract script blocks by string matching; breaks on formatting changes. Consider a small build to split modules.

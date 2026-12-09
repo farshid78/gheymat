@@ -4,26 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function extract(html, id) {
-  const tag = '<script id="' + id + '">';
-  const i = html.indexOf(tag);
-  const j = html.indexOf("</script>", i);
-  return html.slice(i + tag.length, j);
-}
-
+const { loadModules } = require("./helpers/load");
 function load() {
-  const candidates = [
-    path.join(__dirname, "..", "app", "src", "main", "assets", "index.html"),
-    path.join(__dirname, "..", "index.html"),
-    path.join(__dirname, "..", "gheymat", "index.html")
-  ];
-  const htmlPath = candidates.find(function (p) { return fs.existsSync(p); });
-  if (!htmlPath) throw new Error("index.html not found");
-  const html = fs.readFileSync(htmlPath, "utf8");
-  const ctx = vm.createContext({ console: console, setTimeout: setTimeout, clearTimeout: clearTimeout });
-  for (const id of ["gheymat-domain", "gheymat-collector", "gheymat-sources"]) {
-    vm.runInContext(extract(html, id), ctx);
-  }
+  const { ctx } = loadModules(["gheymat-domain.js", "gheymat-collector.js", "gheymat-sources.js"]);
   return ctx;
 }
 

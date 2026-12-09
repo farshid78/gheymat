@@ -5,18 +5,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 function loadDomain() {
-  const candidates = [
-    path.join(__dirname, "..", "app", "src", "main", "assets", "index.html"),
-    path.join(__dirname, "..", "index.html"),
-    path.join(__dirname, "..", "gheymat", "index.html")
-  ];
-  const htmlPath = candidates.find(function (p) { return fs.existsSync(p); });
-  if (!htmlPath) throw new Error("index.html not found");
-  const html = fs.readFileSync(htmlPath, "utf8");
-  const m = html.match(/<script id="gheymat-domain">([\s\S]*?)<\/script>/);
-  assert.ok(m, "domain script not found");
-  const ctx = vm.createContext({ console: console });
-  vm.runInContext(m[1], ctx);
+  const { loadModules } = require("./helpers/load");
+  const { ctx } = loadModules(["gheymat-domain.js"]);
   return ctx.Gheymat.Domain;
 }
 

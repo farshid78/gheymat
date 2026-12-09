@@ -2,29 +2,35 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function findHtml() {
+function findSrc() {
   const candidates = [
-    path.join(__dirname, "..", "..", "app", "src", "main", "assets", "index.html"),
-    path.join(__dirname, "..", "..", "index.html"),
-    path.join(__dirname, "..", "..", "gheymat", "index.html")
+    path.join(__dirname, "..", "..", "src"),
+    path.join(__dirname, "..", "..", "app", "src", "main", "assets"),
   ];
-  return candidates.find((p) => fs.existsSync(p));
+  return candidates.find((p) => fs.existsSync(p) && fs.existsSync(path.join(p, "gheymat-domain.js")));
 }
 
-function extract(html, id) {
-  const re = new RegExp('<script id="' + id + '">([\s\S]*?)</script>');
-  const m = html.match(re);
-  if (!m) throw new Error("script block not found: " + id);
-  return m[1];
+function readModule(name) {
+  const src = findSrc();
+  if (!src) throw new Error("src modules not found");
+  const file = path.join(src, name.endsWith(".js") ? name : name + ".js");
+  return fs.readFileSync(file, "utf8");
 }
 
 function loadModules(ids) {
-  const htmlPath = findHtml();
-  if (!htmlPath) throw new Error("index.html not found");
-  const html = fs.readFileSync(htmlPath, "utf8");
   const ctx = vm.createContext({ console: console, setTimeout: setTimeout, clearTimeout: clearTimeout });
-  (ids || []).forEach((id) => vm.runInContext(extract(html, id), ctx));
-  return { ctx, htmlPath };
+  (ids || []).forEach((id) => {
+    const file = id.endsWith(".js") ? id : id + ".js";
+    vm.runInContext(readModule(file), ctx);
+  });
+  return { ctx };
 }
 
-module.exports = { findHtml, extract, loadModules };
+function loadUi() {
+  const src = findSrc();
+  const ctx = vm.createContext({ console: console, setTimeout: setTimeout, clearTimeout: clearTimeout, document: {}, window: {} });
+  vm.runInContext(readModule("ui.js"), ctx);
+  return { ctx };
+}
+
+module.exports = { findSrc, readModule, loadModules, loadUi };

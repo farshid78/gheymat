@@ -141,6 +141,16 @@ PY
           ./gradlew --no-daemon lintDebug --stacktrace
           ./gradlew --no-daemon assembleDebug --stacktrace
 
+      - name: Report APK size
+        working-directory: ${{ env.PROJECT_ROOT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
+          SIZE=$(stat -c%s "$APK")
+          echo "APK size: $SIZE bytes"
+          echo "apk_size_bytes=$SIZE" >> "$GITHUB_OUTPUT"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

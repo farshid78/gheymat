@@ -48,7 +48,7 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 - [ ] **Single 84KB file.** (out of scope) Hard to navigate; consider build step (out of scope per project rules).
 - [x] **CSS: no `prefers-color-scheme` media query.** Only manual toggle.
 - [ ] **No TypeScript.** (out of scope) Out of scope.
-- [ ] **Test fragility.** (out of scope) Tests extract script blocks by string matching; breaks on formatting changes. Consider a small build to split modules.
+- [x] **Test fragility.** (shared tests/helpers/load.js) (out of scope) Tests extract script blocks by string matching; breaks on formatting changes. Consider a small build to split modules.
 - [x] **CI: no lint for HTML/JS.** (node --check step added) (out of scope) Add eslint or at least `node --check` on extracted scripts.
 - [x] **CI: no APK size report.** (step added) (out of scope)
 - [x] **No release signing.** (signing config via env) (out of scope) Debug only.

@@ -19,14 +19,14 @@ Never claim a file, commit, test, or build exists unless verified.
 
 Current Status
 
-- Current stage: 0
-- Last completed stage: Repository baseline inspection pending
-- Next stage: Stage 1 — Baseline and Architecture
-- Overall status: Not yet audited
+- Current stage: 1
+- Last completed stage: Stage 1 — Baseline and Architecture
+- Next stage: Stage 2 — Data Models and Architecture Contracts
+- Overall status: Stage 1 completed; WebView host + HTML source of truth
 
 Completed Stages
 
-- None verified yet.
+- Stage 1 — Baseline and Architecture (commit pending/pushed)
 
 Architecture Decisions
 
@@ -63,8 +63,8 @@ Do not mark unexecuted tests as passed.
 
 Known Issues
 
-- Repository baseline has not yet been verified.
-- Existing ZIP/source contents need inspection.
+- APK not yet built locally; CI build required.
+- Data models, storage, and price collection are future stages.
 
 Stage Completion Record
 

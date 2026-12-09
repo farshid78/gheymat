@@ -19,9 +19,9 @@ Never claim a file, commit, test, or build exists unless verified.
 
 Current Status
 
-- Current stage: 5
-- Last completed stage: Stage 5 — Data Source Implementation
-- Next stage: Stage 6 — Product Matching Engine
+- Current stage: 6
+- Last completed stage: Stage 6 — Product Matching Engine
+- Next stage: Stage 7 — Price History and Analytics
 - Overall status: Stage 1 completed; WebView host + HTML source of truth
 
 Completed Stages

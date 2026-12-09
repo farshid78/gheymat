@@ -215,8 +215,7 @@
       function initStorage() {
         var S = (window.Gheymat && window.Gheymat.Storage);
         if (!S) return Promise.resolve();
-        var driver = new S.IndexedDbDriver("gheymat");
-        return driver.open().then(function (ok) {
+        return S.createStorage().then(function (driver) {
           state.db = driver;
           state.repos = {
             products: S.createProductRepository(driver),
@@ -224,18 +223,6 @@
             watchlist: S.createWatchlistRepository(driver),
             alerts: S.createAlertRepository(driver),
             sources: S.createSourceRepository(driver)
-          };
-          return state.repos;
-        }).catch(function () {
-          // fallback in-memory
-          var mem = new S.InMemoryStorage();
-          state.db = mem;
-          state.repos = {
-            products: S.createProductRepository(mem),
-            prices: S.createPriceRepository(mem),
-            watchlist: S.createWatchlistRepository(mem),
-            alerts: S.createAlertRepository(mem),
-            sources: S.createSourceRepository(mem)
           };
           return state.repos;
         });

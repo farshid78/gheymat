@@ -15,26 +15,26 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 
 ## P2 — High (core features incomplete)
 
-- [x] **Analytics module unused.** `Analytics.record`, `stats`, `trend`, `chartData` never called. Wire into search/watchlist.
+- [ ] **Analytics module unused.** `Analytics.record`, `stats`, `trend`, `chartData` never called. Wire into search/watchlist.
 - [x] **No periodic alert evaluation.** Add a timer or evaluate on route change / after search.
-- [x] **i18n incomplete.** (I18N module + t()) Only `dir`/`lang` switch; all UI strings are Persian. English users see Persian. Fix: string table + `t(key)`.
-- [x] **No real price sources.** (documented contract) All built-in sources unsupported. GenericJsonAdapter assumes a specific JSON shape with no documented contract. Document expected shape; add a sample.
+- [ ] **i18n incomplete.** (I18N module + t()) Only `dir`/`lang` switch; all UI strings are Persian. English users see Persian. Fix: string table + `t(key)`.
+- [ ] **No real price sources.** (documented contract) All built-in sources unsupported. GenericJsonAdapter assumes a specific JSON shape with no documented contract. Document expected shape; add a sample.
 - [x] **GenericJsonAdapter.mapItem is identity.** Does not normalize `amount`/`currency`/`sellerName`. Fix: normalize like MockAdapter.
-- [x] **No authentication/rate-limit handling** (errors surfaced) for user source fetches; CORS failures are not surfaced clearly.
+- [ ] **No authentication/rate-limit handling** (errors surfaced) for user source fetches; CORS failures are not surfaced clearly.
 - [x] **Version inconsistency.** Footer says 0.1.0, home says 0.9.0. Pick one.
 - [x] **Alerts evaluate needs price context.** `evaluateAll(prices, alerts, history)` signature; UI must build `prices` array. Document contract.
 
 ## P3 — Medium (quality, UX, a11y)
 
 - [x] **Online/offline indicator static.** Only checked at render. Add `online`/`offline` event listeners.
-- [x] **Accessibility gaps.** (skip link, focus, chart aria) No skip link, no focus management on route change, aria labels partial, chart has no text alternative.
+- [ ] **Accessibility gaps.** (skip link, focus, chart aria) No skip link, no focus management on route change, aria labels partial, chart has no text alternative.
 - [x] **formatMoney always Persian locale/digits.** English mode still shows Persian digits. Respect language.
 - [x] **Theme toggle button text not localized.**
-- [x] **IndexedDB upgrade handling.** (onblocked/onerror) `onupgradeneeded` only creates missing stores; `onblocked`/`onerror` not handled; no version downgrade path.
-- [x] **priceRepo has no delete/update; findByProduct is O(n).** (delete/update added) Add index or filter in DB.
+- [ ] **IndexedDB upgrade handling.** (onblocked/onerror) `onupgradeneeded` only creates missing stores; `onblocked`/`onerror` not handled; no version downgrade path.
+- [ ] **priceRepo has no delete/update; findByProduct is O(n).** (delete/update added) Add index or filter in DB.
 - [x] **No pagination** in search results.
-- [x] **Perf helpers unused.** (debounce used) `debounce`, `throttle`, `lazyLoad`, `chunked`, `memoize` defined but not used. Either use (debounce search input) or remove.
-- [x] **Security helpers partially used.** (safeLog + validateInput used) `safeLog`/`redact`/`validateInput`/`secureStore` unused. Use `safeLog` for errors.
+- [ ] **Perf helpers unused.** (debounce used) `debounce`, `throttle`, `lazyLoad`, `chunked`, `memoize` defined but not used. Either use (debounce search input) or remove.
+- [ ] **Security helpers partially used.** (safeLog + validateInput used) `safeLog`/`redact`/`validateInput`/`secureStore` unused. Use `safeLog` for errors.
 - [x] **Collector perf/security helpers unused.** (qualityCheck used) `qualityCheck` exists but pipeline doesn't call it.
 - [x] **No error toast.** Errors only via alert() or inline. Add a toast.
 - [x] **No loading state for storage init failure.** If IndexedDB fails, app silently uses in-memory; user not informed.
@@ -43,16 +43,16 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 
 ## P4 — Low (maintainability, nice-to-have)
 
-- [x] **Magic strings for routes.** (ROUTES documented) Extract to constants.
+- [ ] **Magic strings for routes.** (ROUTES documented) Extract to constants.
 - [x] **Code duplication** (acceptable) in repository factories (similar findAll/save/delete). Acceptable for single file.
-- [x] **Single 84KB file.** (out of scope) Hard to navigate; consider build step (out of scope per project rules).
+- [ ] **Single 84KB file.** (out of scope) Hard to navigate; consider build step (out of scope per project rules).
 - [x] **CSS: no `prefers-color-scheme` media query.** Only manual toggle.
-- [x] **No TypeScript.** (out of scope) Out of scope.
-- [x] **Test fragility.** (out of scope) Tests extract script blocks by string matching; breaks on formatting changes. Consider a small build to split modules.
-- [x] **CI: no lint for HTML/JS.** (out of scope) Add eslint or at least `node --check` on extracted scripts.
-- [x] **CI: no APK size report.** (out of scope)
-- [x] **No release signing.** (out of scope) Debug only.
-- [x] **No UI tests.** (out of scope) Add Playwright smoke.
+- [ ] **No TypeScript.** (out of scope) Out of scope.
+- [ ] **Test fragility.** (out of scope) Tests extract script blocks by string matching; breaks on formatting changes. Consider a small build to split modules.
+- [ ] **CI: no lint for HTML/JS.** (out of scope) Add eslint or at least `node --check` on extracted scripts.
+- [ ] **CI: no APK size report.** (out of scope)
+- [ ] **No release signing.** (out of scope) Debug only.
+- [ ] **No UI tests.** (out of scope) Add Playwright smoke.
 - [x] **State fields unused.** (state.loading removed) `state.loading`, `state.repos` (used). Clean up `state.loading`.
 - [x] **`state.db` may be null** (guards exist) if storage module missing; guards exist. OK.
 - [x] **`createStorage` version hardcoded to 2.** (bumped to 3) Bump when schema changes; document.

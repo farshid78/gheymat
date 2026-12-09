@@ -74,6 +74,32 @@
       });
     }
 
+    // Is today's price cheap? Compare with the last N days, like a "real discount" check.
+    // Returns null when the history is too short to judge.
+    function verdict(entries, current, opts) {
+      opts = opts || {};
+      var days = opts.days || 30;
+      var minSamples = opts.minSamples || 3;
+      var cur = Number(current);
+      if (!isFinite(cur)) return null;
+      var rows = filterByDays(entries, days).map(function (e) {
+        return Number(e.amountIRR != null ? e.amountIRR : e.amount);
+      }).filter(function (v) { return isFinite(v); });
+      if (rows.length < minSamples) return null;
+      var min = rows[0], max = rows[0], sum = 0;
+      rows.forEach(function (v) { if (v < min) min = v; if (v > max) max = v; sum += v; });
+      var avg = sum / rows.length;
+      var label, tone;
+      var dayText = (days === 30) ? "۳۰" : String(days);
+      if (max - min <= Math.max(1, min * 1e-9)) { label = "قیمت ثابت در " + dayText + " روز"; tone = "flat"; }
+      else if (cur <= min) { label = "کمینهٔ " + dayText + " روز"; tone = "low"; }
+      else if (cur <= min * 1.03) { label = "نزدیک کمینه"; tone = "lowish"; }
+      else if (cur <= avg) { label = "معمولی"; tone = "normal"; }
+      else if (cur <= avg * 1.1) { label = "کمی گران‌تر از معمول"; tone = "high"; }
+      else { label = "گران‌تر از معمول"; tone = "high"; }
+      return { label: label, tone: tone, min: min, max: max, avg: avg, count: rows.length };
+    }
+
     var AnalyticsNS = {
       stats: stats,
       volatility: volatility,
@@ -81,7 +107,8 @@
       priceDrop: priceDrop,
       chartData: chartData,
       record: record,
-      filterByDays: filterByDays
+      filterByDays: filterByDays,
+      verdict: verdict
     };
     var root = (typeof globalThis !== "undefined") ? globalThis : (typeof window !== "undefined" ? window : this);
     root.Gheymat = root.Gheymat || {};

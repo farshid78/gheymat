@@ -254,6 +254,61 @@
         return repo.findAll().then(function (items) { state.userSources = items || []; return state.userSources; }).catch(function () { state.userSources = []; return []; });
       }
 
+      var VERDICT_STYLE = {
+        low: "background:#dcfce7;color:#166534",
+        lowish: "background:#d1fae5;color:#065f46",
+        normal: "background:var(--surface-2);color:var(--muted)",
+        high: "background:#fee2e2;color:#991b1b",
+        flat: "background:var(--surface-2);color:var(--muted)",
+        none: "background:var(--surface-2);color:var(--muted)"
+      };
+
+      function workHoursText(amountIRR) {
+        var wage = Number(state.settings && state.settings.hourlyWage);
+        var irr = Number(amountIRR);
+        if (!isFinite(wage) || wage <= 0 || !isFinite(irr) || irr <= 0) return "";
+        var hours = (irr / 10) / wage;
+        var lang = (state.settings && state.settings.language) === "en" ? "en-US" : "fa-IR";
+        var text;
+        try { text = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(hours); } catch (e) { text = hours.toFixed(1); }
+        return "≈ " + text + " ساعت کار";
+      }
+
+      function torobProductUrl(u) {
+        var s = String(u || "");
+        if (/^https?:\/\//i.test(s)) return s;
+        if (s.charAt(0) === "/") return "https://torob.com" + s;
+        return null;
+      }
+
+      function paintVerdict(el, v) {
+        el.textContent = v.label;
+        el.hidden = false;
+        el.style.cssText = VERDICT_STYLE[v.tone] || VERDICT_STYLE.none;
+      }
+
+      // "Is today cheap?" compares the current price with the stored history.
+      function decorateVerdicts() {
+        var nodes = document.querySelectorAll("[data-verdict-for]");
+        if (!nodes.length) return;
+        var An = window.Gheymat && window.Gheymat.Analytics;
+        if (!An || typeof An.verdict !== "function") return;
+        Array.prototype.forEach.call(nodes, function (el) {
+          var pid = el.getAttribute("data-verdict-for");
+          var cur = Number(el.getAttribute("data-current"));
+          var mem = (state.analyticsHistory || {})[pid];
+          var v = An.verdict(mem && mem.entries ? mem.entries : [], cur);
+          if (v) { paintVerdict(el, v); return; }
+          if (!state.repos || !state.repos.prices || !pid) return;
+          state.repos.prices.findByProduct(pid).then(function (rows) {
+            var v2 = An.verdict(rows || [], cur);
+            paintVerdict(el, v2 || { label: "سابقهٔ کافی نیست", tone: "none" });
+          }).catch(function () {
+            paintVerdict(el, { label: "سابقهٔ کافی نیست", tone: "none" });
+          });
+        });
+      }
+
       function searchResultsHtml() {
         var s = state.search;
         var html = "";
@@ -277,6 +332,16 @@
             if (item.sellerName) html += " — فروشنده: " + escapeHtml(item.sellerName);
             if (item.sourceId) html += " — منبع: " + escapeHtml(item.sourceId);
             if (item.sourceId === "mock-demo") html += " <span class='status-pill' style='background:#fef3c7;color:#92400e'>داده آزمایشی (Mock)</span>";
+            html += "</div>";
+            var curIRR = Number(item.amountIRR != null ? item.amountIRR : item.amount);
+            html += "<div class='row' style='margin-top:6px;gap:6px'>";
+            if (isFinite(curIRR) && curIRR > 0) {
+              html += "<span class='status-pill' data-verdict-for='" + escapeHtml(item.productId || item.name) + "' data-current='" + curIRR + "' hidden></span>";
+            }
+            var wh = workHoursText(curIRR);
+            if (wh) html += "<span class='status-pill'>" + escapeHtml(wh) + "</span>";
+            var turl = torobProductUrl(item.url);
+            if (turl) html += "<a class='status-pill' href='" + escapeHtml(turl) + "' target='_blank' rel='noopener noreferrer'>مشاهده در ترب</a>";
             html += "</div>";
             html += "<div class='row' style='margin-top:8px'>";
             html += "<button class='btn' type='button' data-action='watch' aria-label='افزودن به علاقه‌مندی‌ها' data-id='" + escapeHtml(item.productId || item.name) + "' data-name='" + escapeHtml(item.name || item.productName) + "'>افزودن به علاقه‌مندی‌ها</button>";
@@ -325,6 +390,7 @@
         if (!el) return;
         el.innerHTML = searchResultsHtml();
         bindSearchResultEvents();
+        decorateVerdicts();
       }
 
       function sourceErrorText(msg) {
@@ -469,6 +535,14 @@
             "</div>" +
             "</div>" +
             "<div class='card'>" +
+            "<label for='wageInput'>دستمزد ساعتی (تومان)</label>" +
+            "<div class='row' style='margin-top:6px'>" +
+            "<input id='wageInput' type='number' min='0' step='10000' placeholder='مثلاً ۱۵۰۰۰۰' value='" + escapeHtml(state.settings.hourlyWage != null ? state.settings.hourlyWage : "") + "' />" +
+            "<button id='saveWageBtn' class='btn' type='button'>ذخیره</button>" +
+            "</div>" +
+            "<p style='color:var(--muted);font-size:.8rem;margin:4px 0 0'>کنار هر قیمت، معادل ساعت کار نشان داده می‌شود.</p>" +
+            "</div>" +
+            "<div class='card'>" +
             "<button id='exportBtn' class='btn' type='button'>خروجی داده‌ها (JSON)</button> " +
             "<button id='clearDataBtn' class='btn' type='button'>پاک‌سازی داده‌های محلی</button>" +
             "</div>" +
@@ -578,6 +652,15 @@
           if (lang) { lang.value = state.settings.language; lang.addEventListener("change", function () { state.settings.language = lang.value; saveSettings(); applyLanguage(); }); }
           var cur = $("currencySelect");
           if (cur) { cur.value = state.settings.currency; cur.addEventListener("change", function () { state.settings.currency = cur.value; saveSettings(); }); }
+          var saveWage = $("saveWageBtn");
+          if (saveWage) saveWage.addEventListener("click", function () {
+            var wageEl = $("wageInput");
+            var v = Number(wageEl && wageEl.value);
+            state.settings.hourlyWage = (isFinite(v) && v > 0) ? Math.round(v) : 0;
+            saveSettings();
+            render();
+            showToast(state.settings.hourlyWage > 0 ? "دستمزد ذخیره شد." : "نمایش ساعت کار خاموش شد.");
+          });
           var exportBtn = $("exportBtn");
           if (exportBtn) exportBtn.addEventListener("click", exportData);
           var clear = $("clearDataBtn");

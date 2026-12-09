@@ -75,7 +75,8 @@
           amountIRR: (nc ? nc.amountIRR : (m.amountIRR != null ? m.amountIRR : Number(m.amount))),
           sourceId: adapterId || self.id,
           observedAt: m.observedAt || new Date().toISOString(),
-          isValid: true
+          isValid: true,
+          url: m.url || m.web_client_absolute_url || null
         };
       });
     };

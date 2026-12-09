@@ -32,6 +32,10 @@ node tools/gheymat-proxy.js
 
 It listens on `http://127.0.0.1:8787/search?q=...` and returns Torob search rows (product name, shop price in Toman, seller) with CORS enabled. In the app, open «منابع» and click «افزودن Torob (پروکسی محلی)», then disable the mock source. The proxy keeps its own app open; it does not bypass any login, and it only reads Torob's public search endpoint. It does not work in the APK: on a phone, `127.0.0.1` is the phone itself, not your PC.
 
+## Search insights
+
+Each result card shows a price verdict against the stored history of the last 30 days: «کمینهٔ ۳۰ روز»، «نزدیک کمینه»، «معمولی» or «گران‌تر از معمول». With fewer than three samples it says «سابقهٔ کافی نیست» instead of guessing. The card also shows the hourly-wage equivalent (set it in settings) and a link to the product page on Torob. The ideas come from the public feature list of the Prizo extension; no Prizo code is used.
+
 ## Tests
 
 ```bash

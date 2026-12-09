@@ -51,8 +51,10 @@ jobs:
           set -euo pipefail
           fail=0
           for f in index.html ui.js gheymat-domain.js gheymat-storage.js gheymat-collector.js gheymat-sources.js gheymat-matching.js gheymat-analytics.js gheymat-alerts.js gheymat-perf.js gheymat-security.js; do
-            if ! cmp -s "$f" "$ASSETS_DIR/$f"; then
+            # Compare content: the ZIP is built on Windows (CRLF) while CI checks out LF.
+            if ! diff -q --strip-trailing-cr "$f" "$ASSETS_DIR/$f" >/dev/null; then
               echo "::error::$f differs from the packaged copy in the ZIP. Rebuild the ZIP from the sources."
+              diff --strip-trailing-cr "$f" "$ASSETS_DIR/$f" | head -20 || true
               fail=1
             fi
           done

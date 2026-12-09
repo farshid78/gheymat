@@ -35,6 +35,21 @@ test("Price validation and history stats", () => {
   assert.equal(h.avg(), 125);
 });
 
+test("PriceHistory min/max/avg use amountIRR for mixed currencies", () => {
+  const D = loadDomain();
+  const h = new D.PriceHistory({ productId: "x" });
+  h.add(new D.Price({ productId: "x", sellerId: "s1", amount: 100, currency: "IRR" }));
+  h.add(new D.Price({ productId: "x", sellerId: "s1", amount: 50, currency: "IRT" })); // 500 IRR
+  h.add(new D.Price({ productId: "x", sellerId: "s1", amount: 300, currency: "IRR" }));
+  assert.equal(h.min(), 100);
+  assert.equal(h.max(), 500);
+  assert.equal(h.avg(), 300);
+  const back = D.PriceHistory.fromJSON(h.toJSON());
+  assert.equal(back.min(), 100);
+  assert.equal(back.max(), 500);
+  assert.equal(back.avg(), 300);
+});
+
 test("in-memory product repository", () => {
   const D = loadDomain();
   const repo = D.createInMemoryProductRepository();

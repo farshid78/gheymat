@@ -43,9 +43,11 @@
 
     var PriceHistory = function(data){ data=data||{}; this.productId=data.productId||null; this.entries=Array.isArray(data.entries)?data.entries.map(function(e){return e instanceof Price?e:Price.fromJSON(e);}) : []; };
     PriceHistory.prototype.add=function(price){ if(!(price instanceof Price)) price=Price.fromJSON(price); var v=price.validate(); if(!v.ok) throw new VErr(v.errors); this.entries.push(price); this.entries.sort(function(a,b){return String(a.observedAt).localeCompare(String(b.observedAt));}); };
-    PriceHistory.prototype.min=function(){ return this.entries.length?Math.min.apply(null,this.entries.map(function(e){return e.amount;})):null; };
-    PriceHistory.prototype.max=function(){ return this.entries.length?Math.max.apply(null,this.entries.map(function(e){return e.amount;})):null; };
-    PriceHistory.prototype.avg=function(){ if(!this.entries.length) return null; var s=this.entries.reduce(function(a,e){return a+e.amount;},0); return s/this.entries.length; };
+    // Stats must compare one unit: amount is in the entry currency, amountIRR is normalized.
+    function historyAmount(e){ return Number(e && e.amountIRR != null ? e.amountIRR : (e ? e.amount : NaN)); }
+    PriceHistory.prototype.min=function(){ return this.entries.length?Math.min.apply(null,this.entries.map(historyAmount)):null; };
+    PriceHistory.prototype.max=function(){ return this.entries.length?Math.max.apply(null,this.entries.map(historyAmount)):null; };
+    PriceHistory.prototype.avg=function(){ if(!this.entries.length) return null; var s=this.entries.reduce(function(a,e){return a+historyAmount(e);},0); return s/this.entries.length; };
     PriceHistory.prototype.toJSON=function(){ return {productId:this.productId,entries:this.entries.map(function(e){return e.toJSON();})}; };
     PriceHistory.fromJSON=function(j){ return new PriceHistory(j||{}); };
 

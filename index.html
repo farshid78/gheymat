@@ -369,18 +369,23 @@
           return html;
         },
         sources: function () {
-          var list = state.sources || [];
-          if (!list.length) {
-            return "<section><h2>منابع داده</h2>" + emptyState("منبعی ثبت نشده", "منابع در مراحل بعدی اضافه می‌شوند.") + "</section>";
-          }
           var html = "<section><h2>منابع داده</h2>";
-          list.forEach(function (s) {
-            html += "<div class='card'>";
-            html += "<strong>" + escapeHtml(s.name) + "</strong>";
-            html += " <span class='status-pill'>" + escapeHtml(s.status) + "</span>";
-            if (!s.enabled) html += " <span class='status-pill' style='background:var(--muted);color:#fff'>غیرفعال</span>";
+          html += "<div class='card'><strong>منابع پیش‌فرض</strong>";
+          (state.sources || []).forEach(function (s) {
+            html += "<div class='row' style='margin-top:6px;justify-content:space-between'>";
+            html += "<span>" + escapeHtml(s.name) + " <span class='status-pill'>" + escapeHtml(s.status) + "</span></span>";
+            html += "<button class='btn' type='button' data-action='toggleSrc' data-id='" + escapeHtml(s.id) + "' data-kind='builtin'>" + (s.enabled ? "غیرفعال" : "فعال") + "</button>";
             html += "</div>";
           });
+          html += "</div>";
+          html += "<div class='card'><strong>منابع کاربر</strong>";
+          html += "<div class='row' style='margin-top:8px'>";
+          html += "<input id='srcName' type='text' placeholder='نام منبع' />";
+          html += "<input id='srcUrl' type='text' placeholder='https://...' />";
+          html += "<button id='addSrcBtn' class='btn primary' type='button'>افزودن</button>";
+          html += "</div>";
+          html += "<div id='userSrcList' style='margin-top:8px'></div>";
+          html += "</div>";
           html += "</section>";
           return html;
         },
@@ -404,15 +409,6 @@
             "<option value='IRT'>تومان</option>" +
             "</select>" +
             "</div>" +
-            "</div>" +
-            "<div class='card'>" +
-            "<strong>منابع قیمت کاربر</strong>" +
-            "<div class='row' style='margin-top:8px'>" +
-            "<input id='srcName' type='text' placeholder='نام منبع' />" +
-            "<input id='srcUrl' type='text' placeholder='https://...' />" +
-            "<button id='addSrcBtn' class='btn primary' type='button'>افزودن</button>" +
-            "</div>" +
-            "<div id='userSrcList' style='margin-top:8px'></div>" +
             "</div>" +
             "<div class='card'>" +
             "<button id='exportBtn' class='btn' type='button'>خروجی داده‌ها (JSON)</button> " +
@@ -493,6 +489,14 @@
             });
           });
         }
+        if (state.route === "sources") {
+          document.querySelectorAll("[data-action='toggleSrc']").forEach(function (b) {
+            b.addEventListener("click", function () {
+              var id = b.getAttribute("data-id");
+              toggleBuiltinSource(id);
+            });
+          });
+        }
         if (state.route === "settings") {
           var lang = $("langSelect");
           if (lang) { lang.value = state.settings.language; lang.addEventListener("change", function () { state.settings.language = lang.value; saveSettings(); applyLanguage(); }); }
@@ -507,7 +511,7 @@
           if (listEl) {
             var html = "";
             (state.userSources || []).forEach(function (s) {
-              html += "<div class='row' style='margin-top:6px'><span>" + escapeHtml(s.name) + " — " + escapeHtml(s.url) + "</span><button class='btn' type='button' data-action='delSrc' data-id='" + escapeHtml(s.id) + "'>حذف</button></div>";
+              html += "<div class='row' style='margin-top:6px;justify-content:space-between'><span>" + escapeHtml(s.name) + " — " + escapeHtml(s.url) + "</span><span><button class='btn' type='button' data-action='toggleUserSrc' data-id='" + escapeHtml(s.id) + "'>" + (s.enabled === false ? "فعال" : "غیرفعال") + "</button> <button class='btn' type='button' data-action='delSrc' data-id='" + escapeHtml(s.id) + "'>حذف</button></span></div>";
             });
             if (!html) html = "<p style='color:var(--muted);font-size:.9rem'>منبعی اضافه نشده.</p>";
             listEl.innerHTML = html;
@@ -515,6 +519,12 @@
               b.addEventListener("click", function () {
                 var id = b.getAttribute("data-id");
                 deleteUserSource(id);
+              });
+            });
+            listEl.querySelectorAll("[data-action='toggleUserSrc']").forEach(function (b) {
+              b.addEventListener("click", function () {
+                var id = b.getAttribute("data-id");
+                toggleUserSource(id);
               });
             });
           }
@@ -548,7 +558,7 @@
         }
         var S = window.Gheymat && window.Gheymat.Sources;
         var C = window.Gheymat && window.Gheymat.Collector;
-        var adapters = S ? S.buildAdapters() : [];
+        var adapters = S ? S.buildAllAdapters(state.userSources) : [];
         var pipeline = C ? new C.CollectionPipeline(adapters) : null;
         var run = pipeline ? pipeline.run(q) : Promise.resolve({ items: [] });
         run.then(function (out) {
@@ -606,6 +616,23 @@
           });
         } else {
           state.userSources = state.userSources.filter(function (s) { return s.id !== id; });
+          render();
+        }
+      }
+      function toggleBuiltinSource(id) {
+        var S = window.Gheymat && window.Gheymat.Sources;
+        if (S && typeof S.toggleSource === "function") S.toggleSource(id);
+        var src = (state.sources || []).find(function (s) { return s.id === id; });
+        if (src) src.enabled = !src.enabled;
+        render();
+      }
+      function toggleUserSource(id) {
+        var u = (state.userSources || []).find(function (s) { return s.id === id; });
+        if (!u) return;
+        u.enabled = (u.enabled === false) ? true : false;
+        if (state._sourceRepo) {
+          state._sourceRepo.save(u).then(function () { render(); }).catch(function () { render(); });
+        } else {
           render();
         }
       }
@@ -1136,7 +1163,38 @@
         adapter: null }
     ];
 
-    // Build adapters list for pipeline (only supported ones).
+    // Persisted enabled state for built-in sources.
+    function loadEnabledState() {
+      try {
+        var raw = localStorage.getItem("gheymat.sourceEnabled");
+        if (raw) {
+          var st = JSON.parse(raw);
+          SOURCES.forEach(function (s) {
+            if (st && typeof st[s.id] === "boolean") {
+              s.enabled = st[s.id];
+              if (s.adapter) s.adapter.enabled = st[s.id];
+            }
+          });
+        }
+      } catch (e) {}
+    }
+    function saveEnabledState() {
+      try {
+        var st = {};
+        SOURCES.forEach(function (s) { st[s.id] = !!s.enabled; });
+        localStorage.setItem("gheymat.sourceEnabled", JSON.stringify(st));
+      } catch (e) {}
+    }
+    function toggleSource(id) {
+      SOURCES.forEach(function (s) {
+        if (s.id === id) {
+          s.enabled = !s.enabled;
+          if (s.adapter) s.adapter.enabled = s.enabled;
+        }
+      });
+      saveEnabledState();
+    }
+    // Build adapters list for pipeline (all built-in sources, for backward compat/tests).
     function buildAdapters() {
       var adapters = [];
       SOURCES.forEach(function (s) {
@@ -1148,15 +1206,37 @@
       });
       return adapters;
     }
-
-    function listSources() { return SOURCES.map(function (s){ return { id: s.id, name: s.name, status: s.status, enabled: (s.adapter ? s.adapter.enabled : false) }; }); }
+    // Build only enabled adapters (built-in + user sources) for actual collection.
+    function buildAllAdapters(userSources) {
+      var adapters = [];
+      SOURCES.forEach(function (s) {
+        if (!s.enabled) return;
+        if (s.adapter) {
+          s.adapter.enabled = true;
+          adapters.push(s.adapter);
+        } else if (s.status === "unsupported") {
+          // unsupported sources are never enabled by default; skip if disabled
+        }
+      });
+      (userSources || []).forEach(function (u) {
+        if (!u || u.enabled === false) return;
+        var ga = new GenericJsonAdapter({ id: u.id, name: u.name, url: u.url, enabled: true, status: "user" });
+        adapters.push(ga);
+      });
+      return adapters;
+    }
+    function listSources() { return SOURCES.map(function (s){ return { id: s.id, name: s.name, status: s.status, enabled: (s.adapter ? s.adapter.enabled : !!s.enabled), builtin: true }; }); }
+    loadEnabledState();
 
     var SourcesNS = {
       UnsupportedAdapter: UnsupportedAdapter,
       GenericJsonAdapter: GenericJsonAdapter,
       SOURCES: SOURCES,
       buildAdapters: buildAdapters,
-      listSources: listSources
+      buildAllAdapters: buildAllAdapters,
+      listSources: listSources,
+      toggleSource: toggleSource,
+      loadEnabledState: loadEnabledState
     };
     var root = (typeof globalThis !== "undefined") ? globalThis : (typeof window !== "undefined" ? window : this);
     root.Gheymat = root.Gheymat || {};

@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; base-uri 'self'; form-action 'self';" />
+  <title>قیمت‌یاب — Gheymat</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-contrast: #ffffff;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --shadow: 0 1px 3px rgba(15,23,42,0.08), 0 1px 2px rgba(15,23,42,0.06);
+      --radius: 12px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1220;
+      --surface: #111a2e;
+      --surface-2: #1a2540;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --border: #23304d;
+      --primary: #60a5fa;
+      --primary-contrast: #0b1220;
+      --shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Vazirmatn", "IRANSans", "Tahoma", system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app { max-width: 960px; margin: 0 auto; padding: 16px; }
+    header.app-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 12px 16px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: var(--shadow); position: sticky; top: 12px; z-index: 10;
+    }
+    header.app-header h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+    header.app-header .subtitle { font-size: 0.8rem; color: var(--muted); }
+    .btn {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      padding: 8px 14px; border-radius: 10px; cursor: pointer; font: inherit;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.primary { background: var(--primary); color: var(--primary-contrast); border-color: var(--primary); }
+    nav.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+    nav.tabs button {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit;
+    }
+    nav.tabs button.active { background: var(--primary); color: var(--primary-contrast); border-color: var(--primary); }
+    main.view { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); min-height: 280px; }
+    .empty { text-align: center; color: var(--muted); padding: 32px 16px; }
+    .empty h3 { margin: 0 0 8px; color: var(--text); }
+    .card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; background: var(--surface-2); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input[type="search"], input[type="text"], select {
+      flex: 1; min-width: 180px; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 10px; font: inherit; background: var(--surface); color: var(--text);
+    }
+    .status-pill { display: inline-block; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+    footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 16px; }
+    @media (max-width: 600px) {
+      header.app-header h1 { font-size: 1.05rem; }
+      nav.tabs button { padding: 6px 10px; font-size: 0.9rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div>
+        <h1>قیمت‌یاب</h1>
+        <div class="subtitle">مقایسه و پایش قیمت — نسخه محلی</div>
+      </div>
+      <button id="themeToggle" class="btn" type="button" aria-label="تغییر پوسته">پوسته</button>
+    </header>
+
+    <nav class="tabs" id="tabs" aria-label="بخش‌ها">
+      <button data-route="home" class="active">خانه</button>
+      <button data-route="search">جستجو</button>
+      <button data-route="watchlist">علاقه‌مندی‌ها</button>
+      <button data-route="alerts">هشدارها</button>
+      <button data-route="sources">منابع</button>
+      <button data-route="settings">تنظیمات</button>
+    </nav>
+
+    <main class="view" id="view" role="main"></main>
+
+    <footer>قیمت‌یاب — ذخیره‌سازی محلی در مرورگر/WebView. نسخه 0.1.0</footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var STORAGE_THEME = "gheymat.theme";
+      var STORAGE_SETTINGS = "gheymat.settings";
+
+      var state = {
+        route: "home",
+        theme: "light",
+        settings: { language: "fa", currency: "IRR" },
+        watchlist: [],
+        alerts: [],
+        sources: []
+      };
+
+      function loadSettings() {
+        try {
+          var raw = localStorage.getItem(STORAGE_SETTINGS);
+          if (raw) state.settings = JSON.parse(raw);
+        } catch (e) { /* ignore corrupted */ }
+        try {
+          var t = localStorage.getItem(STORAGE_THEME);
+          if (t === "dark" || t === "light") state.theme = t;
+        } catch (e) { /* ignore */ }
+      }
+
+      function saveSettings() {
+        try { localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings)); } catch (e) { /* ignore */ }
+      }
+
+      function applyTheme() {
+        document.documentElement.setAttribute("data-theme", state.theme);
+        var btn = document.getElementById("themeToggle");
+        if (btn) btn.textContent = state.theme === "dark" ? "روشن" : "تاریک";
+      }
+
+      function toggleTheme() {
+        state.theme = state.theme === "dark" ? "light" : "dark";
+        try { localStorage.setItem(STORAGE_THEME, state.theme); } catch (e) { /* ignore */ }
+        applyTheme();
+      }
+
+      function escapeHtml(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+
+      var views = {
+        home: function () {
+          return (
+            "<section>" +
+            "<h2>خوش آمدید</h2>" +
+            "<p>قیمت‌یاب یک اپلیکیشن محلی برای مقایسه و پایش قیمت است. داده‌ها در مرورگر/WebView ذخیره می‌شوند.</p>" +
+            "<div class='card'>" +
+            "<strong>وضعیت</strong>" +
+            "<div class='row' style='margin-top:8px'>" +
+            "<span class='status-pill'>نسخه 0.1.0</span>" +
+            "<span class='status-pill'>ذخیره‌سازی محلی</span>" +
+            "<span class='status-pill'>بدون سرور</span>" +
+            "</div>" +
+            "</div>" +
+            "<div class='card'>" +
+            "<strong>گام‌های بعدی</strong>" +
+            "<ul>" +
+            "<li>مدل‌های داده و پایگاه داده محلی</li>" +
+            "<li>منابع و جمع‌آوری قیمت</li>" +
+            "<li>موتور تطبیق محصولات</li>" +
+            "</ul>" +
+            "</div>" +
+            "</section>"
+          );
+        },
+        search: function () {
+          return (
+            "<section>" +
+            "<h2>جستجو</h2>" +
+            "<div class='row' style='margin-bottom:12px'>" +
+            "<input id='searchInput' type='search' placeholder='نام محصول را وارد کنید…' />" +
+            "<button id='searchBtn' class='btn primary' type='button'>جستجو</button>" +
+            "</div>" +
+            "<div id='searchResults' class='empty'>" +
+            "<h3>نتیجه‌ای نیست</h3>" +
+            "<p>برای شروع، نام محصول را جستجو کنید.</p>" +
+            "</div>" +
+            "</section>"
+          );
+        },
+        watchlist: function () {
+          return (
+            "<section>" +
+            "<h2>علاقه‌مندی‌ها</h2>" +
+            "<div id='watchlistContent' class='empty'>" +
+            "<h3>لیست خالی است</h3>" +
+            "<p>محصولاتی که دنبال می‌کنید اینجا نمایش داده می‌شوند.</p>" +
+            "</div>" +
+            "</section>"
+          );
+        },
+        alerts: function () {
+          return (
+            "<section>" +
+            "<h2>هشدارهای قیمت</h2>" +
+            "<div class='empty'>" +
+            "<h3>هشداری ثبت نشده</h3>" +
+            "<p>برای دریافت هشدار، یک محصول را به علاقه‌مندی‌ها اضافه کنید و هدف قیمت تعیین کنید.</p>" +
+            "</div>" +
+            "</section>"
+          );
+        },
+        sources: function () {
+          return (
+            "<section>" +
+            "<h2>منابع داده</h2>" +
+            "<div class='empty'>" +
+            "<h3>منبعی ثبت نشده</h3>" +
+            "<p>منابع در مراحل بعدی اضافه می‌شوند.</p>" +
+            "</div>" +
+            "</section>"
+          );
+        },
+        settings: function () {
+          return (
+            "<section>" +
+            "<h2>تنظیمات</h2>" +
+            "<div class='card'>" +
+            "<label>زبان</label>" +
+            "<div class='row' style='margin-top:6px'>" +
+            "<select id='langSelect'>" +
+            "<option value='fa'>فارسی</option>" +
+            "<option value='en'>English</option>" +
+            "</select>" +
+            "</div>" +
+            "</div>" +
+            "<div class='card'>" +
+            "<label>پول</label>" +
+            "<div class='row' style='margin-top:6px'>" +
+            "<select id='currencySelect'>" +
+            "<option value='IRR'>ریال</option>" +
+            "<option value='IRT'>تومان</option>" +
+            "</select>" +
+            "</div>" +
+            "</div>" +
+            "<div class='card'>" +
+            "<button id='clearDataBtn' class='btn' type='button'>پاک‌سازی داده‌های محلی</button>" +
+            "</div>" +
+            "</section>"
+          );
+        }
+      };
+
+      function render() {
+        var view = document.getElementById("view");
+        var fn = views[state.route] || views.home;
+        view.innerHTML = fn();
+        document.querySelectorAll("#tabs button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-route") === state.route);
+        });
+        bindViewEvents();
+      }
+
+      function bindViewEvents() {
+        if (state.route === "search") {
+          var btn = document.getElementById("searchBtn");
+          if (btn) btn.addEventListener("click", doSearch);
+          var input = document.getElementById("searchInput");
+          if (input) input.addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+        }
+        if (state.route === "settings") {
+          var lang = document.getElementById("langSelect");
+          if (lang) { lang.value = state.settings.language; lang.addEventListener("change", function () { state.settings.language = lang.value; saveSettings(); }); }
+          var cur = document.getElementById("currencySelect");
+          if (cur) { cur.value = state.settings.currency; cur.addEventListener("change", function () { state.settings.currency = cur.value; saveSettings(); }); }
+          var clear = document.getElementById("clearDataBtn");
+          if (clear) clear.addEventListener("click", function () {
+            try { localStorage.clear(); } catch (e) { /* ignore */ }
+            state.watchlist = []; state.alerts = [];
+            alert("داده‌های محلی پاک شد.");
+          });
+        }
+      }
+
+      function doSearch() {
+        var input = document.getElementById("searchInput");
+        var q = input ? input.value.trim() : "";
+        var box = document.getElementById("searchResults");
+        if (!box) return;
+        if (!q) {
+          box.className = "empty";
+          box.innerHTML = "<h3>نتیجه‌ای نیست</h3><p>لطفاً نام محصول را وارد کنید.</p>";
+          return;
+        }
+        box.className = "";
+        box.innerHTML = "<div class='card'><strong>" + escapeHtml(q) + "</strong><div style='color:var(--muted);font-size:.9rem;margin-top:4px'>جستجوی آنلاین در مراحل بعدی اضافه می‌شود. فعلاً فقط جستجوی محلی پشتیبانی می‌شود.</div></div>";
+      }
+
+      function setRoute(route) {
+        if (!views[route]) route = "home";
+        state.route = route;
+        if (location.hash !== "#" + route) location.hash = "#" + route;
+        render();
+      }
+
+      function onHashChange() {
+        var r = (location.hash || "#home").replace(/^#/, "");
+        setRoute(r);
+      }
+
+      function init() {
+        loadSettings();
+        applyTheme();
+        var toggle = document.getElementById("themeToggle");
+        if (toggle) toggle.addEventListener("click", toggleTheme);
+        document.querySelectorAll("#tabs button").forEach(function (b) {
+          b.addEventListener("click", function () { setRoute(b.getAttribute("data-route")); });
+        });
+        window.addEventListener("hashchange", onHashChange);
+        onHashChange();
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+  <script id="gheymat-domain">
+  (function () {
+    "use strict";
+    function nowIso(){return new Date().toISOString();}
+    function norm(n){return String(n==null?"":n).trim().toLowerCase().replace(/\s+/g," ");}
+    function VErr(e){this.name="ValidationError";this.message="Validation failed";this.errors=e||[];}
+    VErr.prototype=Object.create(Error.prototype);
+    function NErr(m){this.name="NotFoundError";this.message=m||"Not found";}
+    NErr.prototype=Object.create(Error.prototype);
+    function RErr(m){this.name="RepositoryError";this.message=m||"Repository error";}
+    RErr.prototype=Object.create(Error.prototype);
+
+    function makeModel(name, fields, validateFn) {
+      function M(data){ data=data||{}; fields.forEach(function(f){ this[f]= (data[f]===undefined)? (f==="createdAt"?nowIso():null) : data[f]; }, this); if(!this.createdAt) this.createdAt=nowIso(); if(this.updatedAt===undefined||this.updatedAt===null) this.updatedAt=this.createdAt; }
+      M.prototype.validate=function(){ var e=validateFn?validateFn(this):[]; return {ok:e.length===0,errors:e}; };
+      M.prototype.toJSON=function(){ var o={}; fields.forEach(function(f){o[f]=this[f];},this); return o; };
+      M.fromJSON=function(j){ return new M(j||{}); };
+      M.prototype.toString=function(){return name;};
+      return M;
+    }
+
+    var ProductIdentity = makeModel("ProductIdentity", ["id","canonicalName","brand","model","attributes","createdAt"], function(m){ var e=[]; if(!m.canonicalName) e.push("canonicalName required"); return e; });
+    // override constructor normalization
+    var _PI=ProductIdentity;
+    ProductIdentity=function(data){ data=data||{}; _PI.call(this,data); this.canonicalName=norm(data.canonicalName||data.name||""); this.attributes=data.attributes||{}; };
+    ProductIdentity.prototype=Object.create(_PI.prototype);
+    ProductIdentity.prototype.constructor=ProductIdentity;
+    ProductIdentity.fromJSON=_PI.fromJSON;
+
+    var Product = makeModel("Product", ["id","identityId","name","brand","model","category","attributes","createdAt","updatedAt"], function(m){ var e=[]; if(!m.name||!String(m.name).trim()) e.push("name required"); return e; });
+
+    var Seller = makeModel("Seller", ["id","name","url","rating","createdAt"], function(m){ var e=[]; if(!m.name||!String(m.name).trim()) e.push("name required"); if(m.rating!=null&&(isNaN(m.rating)||m.rating<0||m.rating>5)) e.push("rating 0..5"); return e; });
+
+    var Price = makeModel("Price", ["id","productId","sellerId","amount","currency","observedAt","sourceId","isValid"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(!m.sellerId) e.push("sellerId required"); if(isNaN(m.amount)||m.amount<0) e.push("amount>=0"); if(!m.currency) e.push("currency required"); return e; });
+    // normalize amount/currency/isValid
+    var _Pr=Price;
+    Price=function(data){ data=data||{}; _Pr.call(this,data); this.amount=Number(data.amount); this.currency=data.currency||"IRR"; this.observedAt=data.observedAt||nowIso(); this.isValid=(data.isValid==null)?true:!!data.isValid; };
+    Price.prototype=Object.create(_Pr.prototype);
+    Price.prototype.constructor=Price;
+    Price.fromJSON=_Pr.fromJSON;
+
+    var PriceHistory = function(data){ data=data||{}; this.productId=data.productId||null; this.entries=Array.isArray(data.entries)?data.entries.map(function(e){return e instanceof Price?e:Price.fromJSON(e);}) : []; };
+    PriceHistory.prototype.add=function(price){ if(!(price instanceof Price)) price=Price.fromJSON(price); var v=price.validate(); if(!v.ok) throw new VErr(v.errors); this.entries.push(price); this.entries.sort(function(a,b){return String(a.observedAt).localeCompare(String(b.observedAt));}); };
+    PriceHistory.prototype.min=function(){ return this.entries.length?Math.min.apply(null,this.entries.map(function(e){return e.amount;})):null; };
+    PriceHistory.prototype.max=function(){ return this.entries.length?Math.max.apply(null,this.entries.map(function(e){return e.amount;})):null; };
+    PriceHistory.prototype.avg=function(){ if(!this.entries.length) return null; var s=this.entries.reduce(function(a,e){return a+e.amount;},0); return s/this.entries.length; };
+    PriceHistory.prototype.toJSON=function(){ return {productId:this.productId,entries:this.entries.map(function(e){return e.toJSON();})}; };
+    PriceHistory.fromJSON=function(j){ return new PriceHistory(j||{}); };
+
+    var SearchQuery = makeModel("SearchQuery", ["text","filters","sort"], function(){return [];});
+    var _SQ=SearchQuery;
+    SearchQuery=function(data){ data=data||{}; _SQ.call(this,data); this.text=data.text||""; this.filters=data.filters||{brand:null,minPrice:null,maxPrice:null,sellerId:null}; this.sort=data.sort||"price_asc"; };
+    SearchQuery.prototype=Object.create(_SQ.prototype);
+    SearchQuery.prototype.constructor=SearchQuery;
+    SearchQuery.fromJSON=_SQ.fromJSON;
+
+    var WatchlistItem = makeModel("WatchlistItem", ["id","productId","addedAt","targetPrice"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(m.targetPrice!=null&&(isNaN(m.targetPrice)||m.targetPrice<0)) e.push("targetPrice>=0"); return e; });
+
+    var PriceAlert = makeModel("PriceAlert", ["id","productId","targetPrice","direction","enabled","createdAt","lastTriggeredAt"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(isNaN(m.targetPrice)) e.push("targetPrice number"); if(m.direction!=="below"&&m.direction!=="above") e.push("direction below/above"); return e; });
+    var _PA=PriceAlert;
+    PriceAlert=function(data){ data=data||{}; _PA.call(this,data); this.targetPrice=Number(data.targetPrice); this.direction=data.direction==="above"?"above":"below"; this.enabled=(data.enabled==null)?true:!!data.enabled; this.lastTriggeredAt=data.lastTriggeredAt||null; };
+    PriceAlert.prototype=Object.create(_PA.prototype);
+    PriceAlert.prototype.constructor=PriceAlert;
+    PriceAlert.fromJSON=_PA.fromJSON;
+
+    function notImpl(n){ throw new RErr(n+" not implemented"); }
+    var ProductRepository={findById:function(id){notImpl("ProductRepository.findById");},findAll:function(){notImpl("ProductRepository.findAll");},save:function(p){notImpl("ProductRepository.save");},delete:function(id){notImpl("ProductRepository.delete");}};
+    var PriceRepository={findByProduct:function(id){notImpl("PriceRepository.findByProduct");},save:function(p){notImpl("PriceRepository.save");}};
+    var WatchlistRepository={findAll:function(){notImpl("WatchlistRepository.findAll");},save:function(i){notImpl("WatchlistRepository.save");},delete:function(id){notImpl("WatchlistRepository.delete");}};
+    var AlertRepository={findAll:function(){notImpl("AlertRepository.findAll");},save:function(a){notImpl("AlertRepository.save");},delete:function(id){notImpl("AlertRepository.delete");}};
+
+    function createInMemoryProductRepository(){ var store={}; return {findById:function(id){return store[id]?Product.fromJSON(store[id]):null;},findAll:function(){return Object.keys(store).map(function(k){return Product.fromJSON(store[k]);});},save:function(product){ if(!(product instanceof Product)) product=Product.fromJSON(product); var v=product.validate(); if(!v.ok) throw new VErr(v.errors); if(!product.id) product.id="p_"+Math.random().toString(36).slice(2); store[product.id]=product.toJSON(); return Product.fromJSON(store[product.id]); },delete:function(id){delete store[id];}}; }
+
+    var Domain={norm:norm,ValidationError:VErr,NotFoundError:NErr,RepositoryError:RErr,ProductIdentity:ProductIdentity,Product:Product,Seller:Seller,Price:Price,PriceHistory:PriceHistory,SearchQuery:SearchQuery,WatchlistItem:WatchlistItem,PriceAlert:PriceAlert,ProductRepository:ProductRepository,PriceRepository:PriceRepository,WatchlistRepository:WatchlistRepository,AlertRepository:AlertRepository,createInMemoryProductRepository:createInMemoryProductRepository};
+
+    var root=(typeof globalThis!=="undefined")?globalThis:(typeof window!=="undefined"?window:this);
+    root.Gheymat=root.Gheymat||{};
+    root.Gheymat.Domain=Domain;
+  })();
+  </script>
+
+  <script id="gheymat-storage">
+  (function () {
+    "use strict";
+    function nowIso(){return new Date().toISOString();}
+    function isIDB(){return typeof indexedDB!=="undefined" && indexedDB!==null;}
+    function InMem(){this.s={};}
+    InMem.prototype._g=function(n){if(!this.s[n])this.s[n]=new Map();return this.s[n];};
+    InMem.prototype.get=function(n,k){return Promise.resolve(this._g(n).get(k)||null);};
+    InMem.prototype.put=function(n,k,v){this._g(n).set(k,v);return Promise.resolve();};
+    InMem.prototype.del=function(n,k){this._g(n).delete(k);return Promise.resolve();};
+    InMem.prototype.all=function(n){return Promise.resolve(Array.from(this._g(n).values()));};
+    InMem.prototype.clear=function(n){this._g(n).clear();return Promise.resolve();};
+
+    function IDB(name,ver,stores){this.name=name;this.ver=ver;this.stores=stores;this.db=null;}
+    IDB.prototype.open=function(){var self=this;return new Promise(function(res,rej){var r=indexedDB.open(self.name,self.ver);r.onupgradeneeded=function(e){var db=e.target.result;self.stores.forEach(function(n){if(!db.objectStoreNames.contains(n))db.createObjectStore(n,{keyPath:"_k"});});};r.onsuccess=function(e){self.db=e.target.result;res(self);};r.onerror=function(e){rej(e.target.error);};});};
+    IDB.prototype.get=function(n,k){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readonly");var os=tx.objectStore(n);var r=os.get(k);r.onsuccess=function(){res(r.result?r.result.v:null);};r.onerror=function(){rej(r.error);};});};
+    IDB.prototype.put=function(n,k,v){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.put({_k:k,v:v});r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
+    IDB.prototype.del=function(n,k){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.delete(k);r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
+    IDB.prototype.all=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readonly");var os=tx.objectStore(n);var r=os.getAll();r.onsuccess=function(){res((r.result||[]).map(function(x){return x.v;}));};r.onerror=function(){rej(r.error);};});};
+    IDB.prototype.clear=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.clear();r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
+
+    function createStorage(){var stores=["products","prices","watchlist","alerts","meta"];if(isIDB()){var s=new IDB("gheymat",1,stores);return s.open().then(function(){return s;}).catch(function(){return new InMem();});}return Promise.resolve(new InMem());}
+
+    function D(){return (globalThis.Gheymat && globalThis.Gheymat.Domain) || {};}
+    function toArr(x){return Array.isArray(x)?x:[];}
+    function prodRepo(st){var dom=D();return {
+      findById:function(id){return st.get("products",id).then(function(v){return v?dom.Product.fromJSON(v):null;});},
+      findAll:function(){return st.all("products").then(function(list){return toArr(list).map(function(v){try{return dom.Product.fromJSON(v);}catch(e){return null;}}).filter(Boolean);});},
+      save:function(product){var p=product instanceof (dom.Product||function(){})?product:dom.Product.fromJSON(product);var v=p.validate();if(!v.ok)throw new (dom.ValidationError||Error)(v.errors);if(!p.id)p.id="p_"+Math.random().toString(36).slice(2);p.updatedAt=nowIso();return st.put("products",p.id,p.toJSON()).then(function(){return dom.Product.fromJSON(p.toJSON());});},
+      delete:function(id){return st.del("products",id);}
+    };}
+    function priceRepo(st){var dom=D();return {
+      findByProduct:function(pid){return st.all("prices").then(function(list){return toArr(list).filter(function(v){return v&&v.productId===pid;}).map(function(v){return dom.Price.fromJSON(v);});});},
+      save:function(price){var p=price instanceof (dom.Price||function(){})?price:dom.Price.fromJSON(price);var v=p.validate();if(!v.ok)throw new (dom.ValidationError||Error)(v.errors);if(!p.id)p.id="pr_"+Math.random().toString(36).slice(2);return st.put("prices",p.id,p.toJSON()).then(function(){return dom.Price.fromJSON(p.toJSON());});}
+    };}
+    function watchRepo(st){var dom=D();return {
+      findAll:function(){return st.all("watchlist").then(function(list){return toArr(list).map(function(v){try{return dom.WatchlistItem.fromJSON(v);}catch(e){return null;}}).filter(Boolean);});},
+      save:function(item){var it=item instanceof (dom.WatchlistItem||function(){})?item:dom.WatchlistItem.fromJSON(item);var v=it.validate();if(!v.ok)throw new (dom.ValidationError||Error)(v.errors);if(!it.id)it.id="w_"+Math.random().toString(36).slice(2);return st.put("watchlist",it.id,it.toJSON()).then(function(){return dom.WatchlistItem.fromJSON(it.toJSON());});},
+      delete:function(id){return st.del("watchlist",id);}
+    };}
+    function alertRepo(st){var dom=D();return {
+      findAll:function(){return st.all("alerts").then(function(list){return toArr(list).map(function(v){try{return dom.PriceAlert.fromJSON(v);}catch(e){return null;}}).filter(Boolean);});},
+      save:function(alert){var a=alert instanceof (dom.PriceAlert||function(){})?alert:dom.PriceAlert.fromJSON(alert);var v=a.validate();if(!v.ok)throw new (dom.ValidationError||Error)(v.errors);if(!a.id)a.id="a_"+Math.random().toString(36).slice(2);return st.put("alerts",a.id,a.toJSON()).then(function(){return dom.PriceAlert.fromJSON(a.toJSON());});},
+      delete:function(id){return st.del("alerts",id);}
+    };}
+    function exportData(st){return Promise.all([st.all("products"),st.all("prices"),st.all("watchlist"),st.all("alerts")]).then(function(r){return JSON.stringify({version:1,exportedAt:nowIso(),products:r[0],prices:r[1],watchlist:r[2],alerts:r[3]},null,2);});}
+    function downloadExport(st){return exportData(st).then(function(json){if(typeof document==="undefined")return json;var b=new Blob([json],{type:"application/json"});var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.download="gheymat-backup.json";document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);return json;});}
+
+    var StorageNS={createStorage:createStorage,InMemoryStorage:InMem,IndexedDbStorage:IDB,createProductRepository:prodRepo,createPriceRepository:priceRepo,createWatchlistRepository:watchRepo,createAlertRepository:alertRepo,exportData:exportData,downloadExport:downloadExport};
+    var root=(typeof globalThis!=="undefined")?globalThis:(typeof window!=="undefined"?window:this);
+    root.Gheymat=root.Gheymat||{};
+    root.Gheymat.Storage=StorageNS;
+  })();
+  </script>
+
+</body>
+</html>

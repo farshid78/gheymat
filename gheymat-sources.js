@@ -45,7 +45,9 @@
     GenericJsonAdapter.prototype.fetchRaw = function (query) {
       if (!this.url) return Promise.reject(new Error("no url"));
       var fetchFn = CA.fetchWithTimeout || fetch;
-      return fetchFn(this.url + (query ? ("?q=" + encodeURIComponent(query)) : ""), {}, 8000).then(function (r) {
+      // Keep an existing query string: ...?a=1 must become ...?a=1&q=..., not ...?a=1?q=...
+      var sep = this.url.indexOf("?") === -1 ? "?" : "&";
+      return fetchFn(this.url + (query ? (sep + "q=" + encodeURIComponent(query)) : ""), {}, 8000).then(function (r) {
         if (!r.ok) throw new Error("http " + r.status);
         return r.json();
       });

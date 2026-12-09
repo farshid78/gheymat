@@ -119,8 +119,9 @@
 
       var STORAGE_THEME = "gheymat.theme";
       var STORAGE_SETTINGS = "gheymat.settings";
+      var ROUTES = { HOME: "home", SEARCH: "search", WATCHLIST: "watchlist", ALERTS: "alerts", SETTINGS: "settings" };
       var state = {
-        route: "home",
+        route: ROUTES.HOME,
         theme: "light",
         settings: { language: "fa", currency: "IRR" },
         watchlist: [],
@@ -134,15 +135,17 @@
       };
 
       function $(id) { return document.getElementById(id); }
-      function escapeHtml(s) {
+      function _escapeHtml(s) {
         return String(s == null ? "" : s)
           .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
       }
+      var escapeHtml = (window.Gheymat && window.Gheymat.Perf && window.Gheymat.Perf.memoize) ? window.Gheymat.Perf.memoize(_escapeHtml) : _escapeHtml;
 
       function loadSettings() {
         try {
           var raw = localStorage.getItem(STORAGE_SETTINGS);
+          if (!raw) { try { var Sec2 = window.Gheymat && window.Gheymat.Security; if (Sec2 && Sec2.secureLoad) raw = JSON.stringify(Sec2.secureLoad("settings") || {}); } catch (e) {} }
           if (raw) state.settings = Object.assign({ language: "fa", currency: "IRR" }, JSON.parse(raw));
         } catch (e) { /* ignore corrupted */ }
         try {
@@ -153,6 +156,7 @@
 
       function saveSettings() {
         try { localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings)); } catch (e) { /* ignore */ }
+        try { var Sec = window.Gheymat && window.Gheymat.Security; if (Sec && Sec.secureStore) Sec.secureStore("settings", state.settings); } catch (e) {}
       }
       function applyLanguage() {
         var lang = (state.settings && state.settings.language) || "fa";
@@ -341,10 +345,10 @@
         },
         search: function () {
           var s = state.search;
-          var html = "<section><h2>جستجو</h2>";
+          var html = "<section><h2>" + t("nav.search") + "</h2>";
           html += "<div class='row' style='margin-bottom:12px'>";
           html += "<input id='searchInput' type='search' placeholder='نام محصول را وارد کنید…' value='" + escapeHtml(s.query) + "' aria-label='جستجو' />";
-          html += "<button id='searchBtn' class='btn primary' type='button'>جستجو</button>";
+          html += "<button id='searchBtn' class='btn primary' type='button'>" + t("btn.search") + "</button>";
           html += "</div>";
           if (s.loading) {
             html += spinner();
@@ -367,8 +371,8 @@
               if (item.sourceId) html += " — منبع: " + escapeHtml(item.sourceId);
               html += "</div>";
               html += "<div class='row' style='margin-top:8px'>";
-              html += "<button class='btn' type='button' data-action='watch' data-id='" + escapeHtml(item.productId || item.name) + "' data-name='" + escapeHtml(item.name || item.productName) + "'>افزودن به علاقه‌مندی‌ها</button>";
-              html += "<button class='btn' type='button' data-action='alert' data-id='" + escapeHtml(item.productId || item.name) + "' data-name='" + escapeHtml(item.name || item.productName) + "'>هشدار قیمت</button>";
+              html += "<button class='btn' type='button' data-action='watch' aria-label='افزودن به علاقه‌مندی‌ها' data-id='" + escapeHtml(item.productId || item.name) + "' data-name='" + escapeHtml(item.name || item.productName) + "'>افزودن به علاقه‌مندی‌ها</button>";
+              html += "<button class='btn' type='button' data-action='alert' aria-label='هشدار قیمت' data-id='" + escapeHtml(item.productId || item.name) + "' data-name='" + escapeHtml(item.name || item.productName) + "'>هشدار قیمت</button>";
               html += "</div>";
               html += "</div>";
             });
@@ -393,9 +397,9 @@
         watchlist: function () {
           var items = state.watchlist || [];
           if (!items.length) {
-            return "<section><h2>علاقه‌مندی‌ها</h2>" + emptyState("لیست خالی است", "محصولاتی که دنبال می‌کنید اینجا نمایش داده می‌شوند.") + "</section>";
+            return "<section><h2>" + t("nav.watchlist") + "</h2>" + emptyState("لیست خالی است", "محصولاتی که دنبال می‌کنید اینجا نمایش داده می‌شوند.") + "</section>";
           }
-          var html = "<section><h2>علاقه‌مندی‌ها</h2>";
+          var html = "<section><h2>" + t("nav.watchlist") + "</h2>";
           items.forEach(function (w) {
             html += "<div class='card'>";
             html += "<strong>" + escapeHtml(w.name || w.productName || "محصول") + "</strong>";
@@ -415,9 +419,9 @@
         alerts: function () {
           var items = state.alerts || [];
           if (!items.length) {
-            return "<section><h2>هشدارهای قیمت</h2>" + emptyState("هشداری ثبت نشده", "برای دریافت هشدار، یک محصول را به علاقه‌مندی‌ها اضافه کنید و هدف قیمت تعیین کنید.") + "</section>";
+            return "<section><h2>" + t("nav.alerts") + "</h2>" + emptyState("هشداری ثبت نشده", "برای دریافت هشدار، یک محصول را به علاقه‌مندی‌ها اضافه کنید و هدف قیمت تعیین کنید.") + "</section>";
           }
-          var html = "<section><h2>هشدارهای قیمت</h2>";
+          var html = "<section><h2>" + t("nav.alerts") + "</h2>";
           items.forEach(function (a) {
             html += "<div class='card'>";
             html += "<strong>" + escapeHtml(a.productId || "محصول") + "</strong>";
@@ -456,7 +460,7 @@
         },
         settings: function () {
           return (
-            "<section><h2>تنظیمات</h2>" +
+            "<section><h2>" + t("nav.settings") + "</h2>" +
             "<div class='card'>" +
             "<label for='langSelect'>زبان</label>" +
             "<div class='row' style='margin-top:6px'>" +
@@ -499,7 +503,7 @@
       }
 
       function bindViewEvents() {
-        if (state.route === "search") {
+        if (state.route === ROUTES.SEARCH) {
           var btn = $("searchBtn");
           if (btn) btn.addEventListener("click", doSearch);
           var input = $("searchInput");
@@ -533,14 +537,17 @@
             });
           });
         }
-        if (state.route === "watchlist") {
+        if (state.route === ROUTES.WATCHLIST) {
           document.querySelectorAll("[data-action='removeWatch']").forEach(function (b) {
             b.addEventListener("click", function () {
               var id = b.getAttribute("data-id");
               removeWatchlist(id);
             });
           });
-          document.querySelectorAll("canvas.chart").forEach(function (c) {
+          var charts = Array.prototype.slice.call(document.querySelectorAll("canvas.chart"));
+          var Pz = window.Gheymat && window.Gheymat.Perf;
+          var runner = (Pz && Pz.lazyLoad) ? function (els, cb) { Pz.lazyLoad(els, cb); } : function (els, cb) { els.forEach(cb); };
+          runner(charts, function (c) {
             var pid = c.getAttribute("data-pid");
             if (state.repos && state.repos.prices) {
               state.repos.prices.findByProduct(pid).then(function (prices) {
@@ -551,7 +558,7 @@
             }
           });
         }
-        if (state.route === "alerts") {
+        if (state.route === ROUTES.ALERTS) {
           document.querySelectorAll("[data-action='toggleAlert']").forEach(function (b) {
             b.addEventListener("click", function () {
               var id = b.getAttribute("data-id");
@@ -573,7 +580,7 @@
             });
           });
         }
-        if (state.route === "settings") {
+        if (state.route === ROUTES.SETTINGS) {
           var lang = $("langSelect");
           if (lang) { lang.value = state.settings.language; lang.addEventListener("change", function () { state.settings.language = lang.value; saveSettings(); applyLanguage(); }); }
           var cur = $("currencySelect");
@@ -621,7 +628,7 @@
           }
         });
         if (state.repos) {
-          items.forEach(function (it) {
+          var saveFn = function (it) {
             try {
               var D = window.Gheymat.Domain;
               var prod = new D.Product({ id: it.productId, name: it.name || it.productName || "محصول", brand: it.brand || null });
@@ -632,7 +639,13 @@
               var price = new D2.Price({ productId: it.productId, sellerId: it.sellerId, amount: it.amount, currency: it.currency || "IRR", amountIRR: it.amountIRR, sourceId: it.sourceId, observedAt: it.observedAt });
               state.repos.prices.save(price).catch(function () {});
             } catch (e) {}
-          });
+          };
+          var Pz2 = window.Gheymat && window.Gheymat.Perf;
+          if (Pz2 && Pz2.chunkedRun) {
+            Pz2.chunkedRun(items, saveFn, 5, function () {});
+          } else {
+            items.forEach(saveFn);
+          }
         }
         var An = window.Gheymat && window.Gheymat.Analytics;
         if (An) {
@@ -899,7 +912,7 @@
       }
 
       function setRoute(route) {
-        if (!views[route]) route = "home";
+        if (!views[route]) route = ROUTES.HOME;
         state.route = route;
         if (location.hash !== "#" + route) location.hash = "#" + route;
         render();

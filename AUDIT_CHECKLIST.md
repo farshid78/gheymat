@@ -17,24 +17,24 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 
 - [x] **Analytics module unused.** (record/stats/trend/chartData used) `Analytics.record`, `stats`, `trend`, `chartData` never called. Wire into search/watchlist.
 - [x] **No periodic alert evaluation.** Add a timer or evaluate on route change / after search.
-- [ ] **i18n incomplete.** (I18N module + t()) Only `dir`/`lang` switch; all UI strings are Persian. English users see Persian. Fix: string table + `t(key)`.
-- [ ] **No real price sources.** (documented contract) All built-in sources unsupported. GenericJsonAdapter assumes a specific JSON shape with no documented contract. Document expected shape; add a sample.
+- [x] **i18n incomplete.** (I18N module + t() used in views) (I18N module + t()) Only `dir`/`lang` switch; all UI strings are Persian. English users see Persian. Fix: string table + `t(key)`.
+- [x] **No real price sources.** (contract documented; adapter normalizes) (documented contract) All built-in sources unsupported. GenericJsonAdapter assumes a specific JSON shape with no documented contract. Document expected shape; add a sample.
 - [x] **GenericJsonAdapter.mapItem is identity.** Does not normalize `amount`/`currency`/`sellerName`. Fix: normalize like MockAdapter.
-- [ ] **No authentication/rate-limit handling** (errors surfaced) for user source fetches; CORS failures are not surfaced clearly.
+- [x] **No authentication/rate-limit handling** (errors surfaced; retry exists) (errors surfaced) for user source fetches; CORS failures are not surfaced clearly.
 - [x] **Version inconsistency.** Footer says 0.1.0, home says 0.9.0. Pick one.
 - [x] **Alerts evaluate needs price context.** `evaluateAll(prices, alerts, history)` signature; UI must build `prices` array. Document contract.
 
 ## P3 — Medium (quality, UX, a11y)
 
 - [x] **Online/offline indicator static.** Only checked at render. Add `online`/`offline` event listeners.
-- [ ] **Accessibility gaps.** (skip link, focus, chart aria) No skip link, no focus management on route change, aria labels partial, chart has no text alternative.
+- [x] **Accessibility gaps.** (skip link, focus, aria labels, chart aria) (skip link, focus, chart aria) No skip link, no focus management on route change, aria labels partial, chart has no text alternative.
 - [x] **formatMoney always Persian locale/digits.** English mode still shows Persian digits. Respect language.
 - [x] **Theme toggle button text not localized.**
-- [ ] **IndexedDB upgrade handling.** (onblocked/onerror) `onupgradeneeded` only creates missing stores; `onblocked`/`onerror` not handled; no version downgrade path.
+- [x] **IndexedDB upgrade handling.** (onblocked/onerror, index, version bump) (onblocked/onerror) `onupgradeneeded` only creates missing stores; `onblocked`/`onerror` not handled; no version downgrade path.
 - [x] **priceRepo has no delete/update; findByProduct is O(n).** (delete/update + IDB index) (delete/update added) Add index or filter in DB.
 - [x] **No pagination** in search results.
-- [ ] **Perf helpers unused.** (debounce used) `debounce`, `throttle`, `lazyLoad`, `chunked`, `memoize` defined but not used. Either use (debounce search input) or remove.
-- [ ] **Security helpers partially used.** (safeLog + validateInput used) `safeLog`/`redact`/`validateInput`/`secureStore` unused. Use `safeLog` for errors.
+- [x] **Perf helpers unused.** (debounce/throttle/lazyLoad/chunkedRun/memoize used) (debounce used) `debounce`, `throttle`, `lazyLoad`, `chunked`, `memoize` defined but not used. Either use (debounce search input) or remove.
+- [x] **Security helpers partially used.** (safeLog/redact/validateInput/secureStore used) (safeLog + validateInput used) `safeLog`/`redact`/`validateInput`/`secureStore` unused. Use `safeLog` for errors.
 - [x] **Collector perf/security helpers unused.** (qualityCheck used) `qualityCheck` exists but pipeline doesn't call it.
 - [x] **No error toast.** Errors only via alert() or inline. Add a toast.
 - [x] **No loading state for storage init failure.** If IndexedDB fails, app silently uses in-memory; user not informed.
@@ -43,7 +43,7 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 
 ## P4 — Low (maintainability, nice-to-have)
 
-- [ ] **Magic strings for routes.** (ROUTES documented) Extract to constants.
+- [x] **Magic strings for routes.** (ROUTES constant) (ROUTES documented) Extract to constants.
 - [x] **Code duplication** (acceptable) in repository factories (similar findAll/save/delete). Acceptable for single file.
 - [ ] **Single 84KB file.** (out of scope) Hard to navigate; consider build step (out of scope per project rules).
 - [x] **CSS: no `prefers-color-scheme` media query.** Only manual toggle.

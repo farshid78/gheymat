@@ -26,7 +26,7 @@ Current Status
 
 Completed Stages
 
-- Stage 1 — Baseline and Architecture (commit pending/pushed)
+- Stage 1 — Baseline and Architecture (CI build success; commit 37eade8)
 
 Architecture Decisions
 

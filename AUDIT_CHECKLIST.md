@@ -27,16 +27,16 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 ## P3 — Medium (quality, UX, a11y)
 
 - [x] **Online/offline indicator static.** Only checked at render. Add `online`/`offline` event listeners.
-- [ ] **Accessibility gaps.** No skip link, no focus management on route change, aria labels partial, chart has no text alternative.
+- [x] **Accessibility gaps.** (skip link, focus, chart aria) No skip link, no focus management on route change, aria labels partial, chart has no text alternative.
 - [x] **formatMoney always Persian locale/digits.** English mode still shows Persian digits. Respect language.
 - [x] **Theme toggle button text not localized.**
-- [ ] **IndexedDB upgrade handling.** `onupgradeneeded` only creates missing stores; `onblocked`/`onerror` not handled; no version downgrade path.
+- [x] **IndexedDB upgrade handling.** (onblocked/onerror) `onupgradeneeded` only creates missing stores; `onblocked`/`onerror` not handled; no version downgrade path.
 - [x] **priceRepo has no delete/update; findByProduct is O(n).** (delete/update added) Add index or filter in DB.
 - [ ] **No pagination** in search results.
 - [x] **Perf helpers unused.** (debounce used) `debounce`, `throttle`, `lazyLoad`, `chunked`, `memoize` defined but not used. Either use (debounce search input) or remove.
 - [x] **Security helpers partially used.** (safeLog + validateInput used) `safeLog`/`redact`/`validateInput`/`secureStore` unused. Use `safeLog` for errors.
 - [ ] **Collector perf/security helpers unused.** `qualityCheck` exists but pipeline doesn't call it.
-- [ ] **No error toast.** Errors only via alert() or inline. Add a toast.
+- [x] **No error toast.** Errors only via alert() or inline. Add a toast.
 - [ ] **No loading state for storage init failure.** If IndexedDB fails, app silently uses in-memory; user not informed.
 - [x] **clearData does not reload sources/userSources.** Fix: reload after clear.
 - [x] **User source toggle doesn't update `enabled` in DB on toggle** — it does save. OK but verify.
@@ -55,7 +55,7 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 - [ ] **No UI tests.** Add Playwright smoke.
 - [ ] **State fields unused.** `state.loading`, `state.repos` (used). Clean up `state.loading`.
 - [ ] **`state.db` may be null** if storage module missing; guards exist. OK.
-- [ ] **`createStorage` version hardcoded to 2.** Bump when schema changes; document.
+- [x] **`createStorage` version hardcoded to 2.** (bumped to 3) Bump when schema changes; document.
 
 ## Already done (for reference)
 

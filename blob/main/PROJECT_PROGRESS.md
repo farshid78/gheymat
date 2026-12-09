@@ -19,9 +19,9 @@ Never claim a file, commit, test, or build exists unless verified.
 
 Current Status
 
-- Current stage: 3
-- Last completed stage: Stage 3 — Local Database and Persistence
-- Next stage: Stage 4 — Price Collection System
+- Current stage: 4
+- Last completed stage: Stage 4 — Price Collection System
+- Next stage: Stage 5 — Data Source Implementation
 - Overall status: Stage 1 completed; WebView host + HTML source of truth
 
 Completed Stages

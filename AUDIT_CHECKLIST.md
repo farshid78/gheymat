@@ -49,7 +49,7 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 - [x] **CSS: no `prefers-color-scheme` media query.** Only manual toggle.
 - [ ] **No TypeScript.** (out of scope) Out of scope.
 - [ ] **Test fragility.** (out of scope) Tests extract script blocks by string matching; breaks on formatting changes. Consider a small build to split modules.
-- [ ] **CI: no lint for HTML/JS.** (out of scope) Add eslint or at least `node --check` on extracted scripts.
+- [x] **CI: no lint for HTML/JS.** (node --check step added) (out of scope) Add eslint or at least `node --check` on extracted scripts.
 - [ ] **CI: no APK size report.** (out of scope)
 - [ ] **No release signing.** (out of scope) Debug only.
 - [ ] **No UI tests.** (out of scope) Add Playwright smoke.

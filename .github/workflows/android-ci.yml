@@ -41,6 +41,25 @@ jobs:
           echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "root: $ROOT"
 
+      - name: Lint extracted inline script
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t HTMLS < <(find extracted -name 'index.html' | sort)
+          for h in "${HTMLS[@]}"; do
+            python3 - "$h" << 'PY'
+import sys, re
+src = open(sys.argv[1], encoding='utf-8').read()
+m = re.search(r'<script>
+(.*?)</script>', src, re.S)
+if not m:
+    print('no script block'); sys.exit(1)
+open('/tmp/inline.js','w',encoding='utf-8').write(m.group(1))
+PY
+            node --check /tmp/inline.js
+          done
+          echo "inline script OK"
+
       - name: Run web domain tests (if present)
         shell: bash
         run: |

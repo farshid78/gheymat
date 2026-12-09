@@ -9,7 +9,7 @@ function load() {
   const ctx = vm.createContext({ console: console, URL: URL, location: { href: "http://localhost/" }, localStorage: { _s: {}, setItem: function(k,v){this._s[k]=v;}, getItem: function(k){return this._s[k]||null;}, removeItem: function(k){delete this._s[k];} } });
   const fs = require("node:fs");
   const path = require("node:path");
-  const src = path.join(__dirname, "..", "src", "gheymat-security.js");
+  const src = path.join(__dirname, "..", "gheymat-security.js");
   vm.runInContext(fs.readFileSync(src, "utf8"), ctx);
   return ctx;
 }

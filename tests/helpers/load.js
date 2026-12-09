@@ -4,7 +4,7 @@ const vm = require("node:vm");
 
 function findSrc() {
   const candidates = [
-    path.join(__dirname, "..", "..", "src"),
+    path.join(__dirname, "..", ".."),
     path.join(__dirname, "..", "..", "app", "src", "main", "assets"),
   ];
   return candidates.find((p) => fs.existsSync(p) && fs.existsSync(path.join(p, "gheymat-domain.js")));

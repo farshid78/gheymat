@@ -5,11 +5,14 @@
 
     function createAlert(config) {
       config = config || {};
+      var t = config.type || "target";
+      var dir = (t === "above") ? "above" : "below";
       return {
         id: config.id || uuid(),
         productId: config.productId || null,
         sellerId: config.sellerId || null,
-        type: config.type || "target", // target | drop_percent | below | above
+        type: t, // target | drop_percent | below | above
+        direction: config.direction || dir,
         targetPrice: (typeof config.targetPrice === "number") ? config.targetPrice : null,
         dropPercent: (typeof config.dropPercent === "number") ? config.dropPercent : 10,
         enabled: config.enabled !== false,

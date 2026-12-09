@@ -463,17 +463,6 @@
               toggleBuiltinSource(id);
             });
           });
-        }
-        if (state.route === ROUTES.SETTINGS) {
-          var lang = $("langSelect");
-          if (lang) { lang.value = state.settings.language; lang.addEventListener("change", function () { state.settings.language = lang.value; saveSettings(); applyLanguage(); }); }
-          var cur = $("currencySelect");
-          if (cur) { cur.value = state.settings.currency; cur.addEventListener("change", function () { state.settings.currency = cur.value; saveSettings(); }); }
-          var exportBtn = $("exportBtn");
-          if (exportBtn) exportBtn.addEventListener("click", exportData);
-          var clear = $("clearDataBtn");
-          if (clear) clear.addEventListener("click", clearData);
-          // user sources list
           var listEl = $("userSrcList");
           if (listEl) {
             var html = "";
@@ -497,6 +486,16 @@
           }
           var addBtn = $("addSrcBtn");
           if (addBtn) addBtn.addEventListener("click", addUserSource);
+        }
+        if (state.route === ROUTES.SETTINGS) {
+          var lang = $("langSelect");
+          if (lang) { lang.value = state.settings.language; lang.addEventListener("change", function () { state.settings.language = lang.value; saveSettings(); applyLanguage(); }); }
+          var cur = $("currencySelect");
+          if (cur) { cur.value = state.settings.currency; cur.addEventListener("change", function () { state.settings.currency = cur.value; saveSettings(); }); }
+          var exportBtn = $("exportBtn");
+          if (exportBtn) exportBtn.addEventListener("click", exportData);
+          var clear = $("clearDataBtn");
+          if (clear) clear.addEventListener("click", clearData);
         }
       }
 
@@ -725,19 +724,55 @@
         }
       }
 
+      function promptText(message) {
+        return new Promise(function (resolve) {
+          var overlay = document.createElement("div");
+          overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9999;";
+          var box = document.createElement("div");
+          box.style.cssText = "background:#fff;padding:16px;border-radius:8px;min-width:260px;";
+          var label = document.createElement("div");
+          label.textContent = message;
+          label.style.marginBottom = "8px";
+          var input = document.createElement("input");
+          input.type = "number";
+          input.style.cssText = "width:100%;padding:6px;margin-bottom:8px;";
+          var btns = document.createElement("div");
+          btns.style.cssText = "display:flex;gap:8px;justify-content:flex-end;";
+          var ok = document.createElement("button");
+          ok.textContent = "تأیید";
+          ok.className = "btn";
+          var cancel = document.createElement("button");
+          cancel.textContent = "لغو";
+          cancel.className = "btn";
+          btns.appendChild(cancel);
+          btns.appendChild(ok);
+          box.appendChild(label);
+          box.appendChild(input);
+          box.appendChild(btns);
+          overlay.appendChild(box);
+          document.body.appendChild(overlay);
+          input.focus();
+          function cleanup(val) { document.body.removeChild(overlay); resolve(val); }
+          ok.addEventListener("click", function () { cleanup(input.value); });
+          cancel.addEventListener("click", function () { cleanup(null); });
+          input.addEventListener("keydown", function (e) { if (e.key === "Enter") cleanup(input.value); if (e.key === "Escape") cleanup(null); });
+        });
+      }
+
       function createAlertPrompt(id) {
-        var target = prompt("هدف قیمت (ریال)؟");
-        if (target === null) return;
-        var num = Number(target);
-        if (isNaN(num)) { alert("عدد نامعتبر."); return; }
-        var A = window.Gheymat && window.Gheymat.Alerts;
-        var alertObj = A ? A.createAlert({ productId: id, type: "target", targetPrice: num }) : { id: "a", productId: id, type: "target", targetPrice: num, enabled: true, triggered: false };
-        if (state.repos) {
-          state.repos.alerts.save(alertObj).then(function () { return loadAlerts(); }).then(function () { render(); });
-        } else {
-          state.alerts.push(alertObj);
-          render();
-        }
+        promptText("هدف قیمت (ریال)؟").then(function (target) {
+          if (target === null) return;
+          var num = Number(target);
+          if (isNaN(num)) { alert("عدد نامعتبر."); return; }
+          var A = window.Gheymat && window.Gheymat.Alerts;
+          var alertObj = A ? A.createAlert({ productId: id, type: "target", targetPrice: num }) : { id: "a", productId: id, type: "target", targetPrice: num, enabled: true, triggered: false };
+          if (state.repos) {
+            state.repos.alerts.save(alertObj).then(function () { return loadAlerts(); }).then(function () { render(); });
+          } else {
+            state.alerts.push(alertObj);
+            render();
+          }
+        });
       }
 
       function toggleAlert(id) {

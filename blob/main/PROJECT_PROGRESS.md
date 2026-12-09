@@ -19,14 +19,15 @@ Never claim a file, commit, test, or build exists unless verified.
 
 Current Status
 
-- Current stage: 1
-- Last completed stage: Stage 1 — Baseline and Architecture
-- Next stage: Stage 2 — Data Models and Architecture Contracts
+- Current stage: 2
+- Last completed stage: Stage 2 — Data Models and Architecture Contracts
+- Next stage: Stage 3 — Local Database and Persistence
 - Overall status: Stage 1 completed; WebView host + HTML source of truth
 
 Completed Stages
 
-- Stage 1 — Baseline and Architecture (CI build success; commit 37eade8)
+- Stage 1 — Baseline and Architecture (CI build success)
+- Stage 2 — Data Models and Architecture Contracts (CI build success; commit 8c5d3f3)
 
 Architecture Decisions
 

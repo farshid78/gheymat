@@ -100,12 +100,12 @@
     </header>
 
     <nav class="tabs" id="tabs" aria-label="بخش‌ها">
-      <button data-route="home" class="active">خانه</button>
-      <button data-route="search">جستجو</button>
-      <button data-route="watchlist">علاقه‌مندی‌ها</button>
-      <button data-route="alerts">هشدارها</button>
+      <button data-route="home" class="active" data-i18n="nav.home">خانه</button>
+      <button data-route="search" data-i18n="nav.search">جستجو</button>
+      <button data-route="watchlist" data-i18n="nav.watchlist">علاقه‌مندی‌ها</button>
+      <button data-route="alerts" data-i18n="nav.alerts">هشدارها</button>
       <button data-route="sources">منابع</button>
-      <button data-route="settings">تنظیمات</button>
+      <button data-route="settings" data-i18n="nav.settings">تنظیمات</button>
     </nav>
 
     <main class="view" id="view" role="main" tabindex="-1"></main>
@@ -127,7 +127,8 @@
         alerts: [],
         sources: [],
         userSources: [],
-        search: { query: "", results: [], loading: false, error: null },
+        search: { query: "", results: [], loading: false, error: null, page: 1, pageSize: 10 },
+        analyticsHistory: {},
         db: null,
         repos: null
       };
@@ -157,6 +158,7 @@
         var lang = (state.settings && state.settings.language) || "fa";
         document.documentElement.lang = lang;
         document.documentElement.dir = (lang === "en") ? "ltr" : "rtl";
+        applyI18n();
       }
 
       function applyTheme() {
@@ -243,6 +245,20 @@
           });
           if (state.repos) state.alerts.forEach(function (a) { try { state.repos.alerts.save(a).catch(function () {}); } catch (e) {} });
         }
+      }
+
+      function t(key) {
+        var I = window.Gheymat && window.Gheymat.I18N;
+        var lang = (state.settings && state.settings.language) || "fa";
+        return I ? I.t(key, lang) : key;
+      }
+      function applyI18n() {
+        try {
+          document.querySelectorAll("[data-i18n]").forEach(function (el) {
+            var key = el.getAttribute("data-i18n");
+            el.textContent = t(key);
+          });
+        } catch (e) {}
       }
 
       // ---- Storage init ----
@@ -616,6 +632,16 @@
               var price = new D2.Price({ productId: it.productId, sellerId: it.sellerId, amount: it.amount, currency: it.currency || "IRR", amountIRR: it.amountIRR, sourceId: it.sourceId, observedAt: it.observedAt });
               state.repos.prices.save(price).catch(function () {});
             } catch (e) {}
+          });
+        }
+        var An = window.Gheymat && window.Gheymat.Analytics;
+        if (An) {
+          state.analyticsHistory = state.analyticsHistory || {};
+          items.forEach(function (it) {
+            var key = it.productId || it.name;
+            if (!key) return;
+            state.analyticsHistory[key] = An.record(state.analyticsHistory[key], { amount: it.amount, amountIRR: it.amountIRR, observedAt: it.observedAt, sellerName: it.sellerName });
+            try { An.chartData(state.analyticsHistory[key].entries || []); } catch (e) {}
           });
         }
         var A = window.Gheymat && window.Gheymat.Alerts;
@@ -1023,18 +1049,20 @@
     InMem.prototype.get=function(n,k){return Promise.resolve(this._g(n).get(k)||null);};
     InMem.prototype.put=function(n,k,v){this._g(n).set(k,v);return Promise.resolve();};
     InMem.prototype.del=function(n,k){this._g(n).delete(k);return Promise.resolve();};
+    InMem.prototype.allByIndex=function(store,index,value){return this.all(store).then(function(list){return (list||[]).filter(function(v){return v&&v[index]===value;});});};
     InMem.prototype.all=function(n){return Promise.resolve(Array.from(this._g(n).values()));};
     InMem.prototype.clear=function(n){this._g(n).clear();return Promise.resolve();};
 
     function IDB(name,ver,stores){this.name=name;this.ver=ver;this.stores=stores;this.db=null;}
-    IDB.prototype.open=function(){var self=this;return new Promise(function(res,rej){var r=indexedDB.open(self.name,self.ver);r.onupgradeneeded=function(e){var db=e.target.result;self.stores.forEach(function(n){if(!db.objectStoreNames.contains(n))db.createObjectStore(n,{keyPath:"_k"});});};r.onsuccess=function(e){self.db=e.target.result;res(self);};r.onerror=function(e){rej(e.target.error||new Error("indexeddb open failed"));};r.onblocked=function(){/* another tab holds old version; resolve with in-memory fallback handled by caller */};});};
+    IDB.prototype.open=function(){var self=this;return new Promise(function(res,rej){var r=indexedDB.open(self.name,self.ver);r.onupgradeneeded=function(e){var db=e.target.result;self.stores.forEach(function(n){if(!db.objectStoreNames.contains(n)){var os=db.createObjectStore(n,{keyPath:"_k"});if(n==="prices")try{os.createIndex("productId","productId",{unique:false});}catch(err){}}});};r.onsuccess=function(e){self.db=e.target.result;res(self);};r.onerror=function(e){rej(e.target.error||new Error("indexeddb open failed"));};r.onblocked=function(){/* another tab holds old version; resolve with in-memory fallback handled by caller */};});};
     IDB.prototype.get=function(n,k){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readonly");var os=tx.objectStore(n);var r=os.get(k);r.onsuccess=function(){res(r.result?r.result.v:null);};r.onerror=function(){rej(r.error);};});};
     IDB.prototype.put=function(n,k,v){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.put({_k:k,v:v});r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
     IDB.prototype.del=function(n,k){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.delete(k);r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
+    IDB.prototype.allByIndex=function(store,index,value){var self=this;return new Promise(function(res,rej){try{var tx=self.db.transaction(store,"readonly");var idx=tx.objectStore(store).index(index);var r=idx.getAll(value);r.onsuccess=function(){res(r.result||[]);};r.onerror=function(e){rej(e.target.error);};}catch(e){self.all(store).then(function(list){res((list||[]).filter(function(v){return v&&v[index]===value;}));}).catch(rej);}});};
     IDB.prototype.all=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readonly");var os=tx.objectStore(n);var r=os.getAll();r.onsuccess=function(){res((r.result||[]).map(function(x){return x.v;}));};r.onerror=function(){rej(r.error);};});};
     IDB.prototype.clear=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.clear();r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
 
-    function createStorage(){var stores=["products","prices","watchlist","alerts","sources","meta"];if(isIDB()){var s=new IDB("gheymat",3,stores);return s.open().then(function(){return s;}).catch(function(){try{window.__gheymat_storage_fallback=true;}catch(e){}return new InMem();});}return Promise.resolve(new InMem());}
+    function createStorage(){var stores=["products","prices","watchlist","alerts","sources","meta"];if(isIDB()){var s=new IDB("gheymat",4,stores);return s.open().then(function(){return s;}).catch(function(){try{window.__gheymat_storage_fallback=true;}catch(e){}return new InMem();});}return Promise.resolve(new InMem());}
 
     function D(){return (globalThis.Gheymat && globalThis.Gheymat.Domain) || {};}
     function toArr(x){return Array.isArray(x)?x:[];}
@@ -1045,7 +1073,7 @@
       delete:function(id){return st.del("products",id);}
     };}
     function priceRepo(st){var dom=D();return {
-      findByProduct:function(pid){return st.all("prices").then(function(list){return toArr(list).filter(function(v){return v&&v.productId===pid;}).map(function(v){return dom.Price.fromJSON(v);});});},
+      findByProduct:function(pid){var fn=st.allByIndex?st.allByIndex.bind(st):null;var p=fn?fn("prices","productId",pid):st.all("prices");return p.then(function(list){return toArr(list).filter(function(v){return v&&v.productId===pid;}).map(function(v){return dom.Price.fromJSON(v);});});},
       findAll:function(){return st.all("prices").then(function(list){return toArr(list).map(function(v){try{return dom.Price.fromJSON(v);}catch(e){return null;}}).filter(Boolean);});},
       save:function(price){var p=price instanceof (dom.Price||function(){})?price:dom.Price.fromJSON(price);var v=p.validate();if(!v.ok)throw new (dom.ValidationError||Error)(v.errors);if(!p.id)p.id="pr_"+Math.random().toString(36).slice(2);return st.put("prices",p.id,p.toJSON()).then(function(){return dom.Price.fromJSON(p.toJSON());});},
       update:function(price){return this.save(price);},

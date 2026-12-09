@@ -15,7 +15,7 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 
 ## P2 — High (core features incomplete)
 
-- [ ] **Analytics module unused.** `Analytics.record`, `stats`, `trend`, `chartData` never called. Wire into search/watchlist.
+- [x] **Analytics module unused.** (record/stats/trend/chartData used) `Analytics.record`, `stats`, `trend`, `chartData` never called. Wire into search/watchlist.
 - [x] **No periodic alert evaluation.** Add a timer or evaluate on route change / after search.
 - [ ] **i18n incomplete.** (I18N module + t()) Only `dir`/`lang` switch; all UI strings are Persian. English users see Persian. Fix: string table + `t(key)`.
 - [ ] **No real price sources.** (documented contract) All built-in sources unsupported. GenericJsonAdapter assumes a specific JSON shape with no documented contract. Document expected shape; add a sample.
@@ -31,7 +31,7 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 - [x] **formatMoney always Persian locale/digits.** English mode still shows Persian digits. Respect language.
 - [x] **Theme toggle button text not localized.**
 - [ ] **IndexedDB upgrade handling.** (onblocked/onerror) `onupgradeneeded` only creates missing stores; `onblocked`/`onerror` not handled; no version downgrade path.
-- [ ] **priceRepo has no delete/update; findByProduct is O(n).** (delete/update added) Add index or filter in DB.
+- [x] **priceRepo has no delete/update; findByProduct is O(n).** (delete/update + IDB index) (delete/update added) Add index or filter in DB.
 - [x] **No pagination** in search results.
 - [ ] **Perf helpers unused.** (debounce used) `debounce`, `throttle`, `lazyLoad`, `chunked`, `memoize` defined but not used. Either use (debounce search input) or remove.
 - [ ] **Security helpers partially used.** (safeLog + validateInput used) `safeLog`/`redact`/`validateInput`/`secureStore` unused. Use `safeLog` for errors.

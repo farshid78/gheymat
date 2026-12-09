@@ -81,9 +81,12 @@
       header.app-header h1 { font-size: 1.05rem; }
       nav.tabs button { padding: 6px 10px; font-size: 0.9rem; }
     }
+  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 10px 16px; border-radius: 10px; box-shadow: var(--shadow); z-index: 1000; font-size: .9rem; }
+  .skip-link { position: absolute; left: -9999px; top: 0; } .skip-link:focus { left: 8px; top: 8px; background: var(--surface); padding: 6px 10px; border-radius: 8px; }
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#view">پرش به محتوا</a>
   <div class="app">
     <header class="app-header">
       <div>
@@ -102,7 +105,7 @@
       <button data-route="settings">تنظیمات</button>
     </nav>
 
-    <main class="view" id="view" role="main"></main>
+    <main class="view" id="view" role="main" tabindex="-1"></main>
 
     <footer>قیمت‌یاب — ذخیره‌سازی محلی در مرورگر/WebView. نسخه 0.9.0</footer>
   </div>
@@ -157,7 +160,10 @@
       function applyTheme() {
         document.documentElement.setAttribute("data-theme", state.theme);
         var btn = $("themeToggle");
-        if (btn) btn.textContent = state.theme === "dark" ? "روشن" : "تاریک";
+        if (btn) {
+          var isEn = (state.settings && state.settings.language) === "en";
+          btn.textContent = state.theme === "dark" ? (isEn ? "Light" : "روشن") : (isEn ? "Dark" : "تاریک");
+        }
       }
 
       function toggleTheme() {
@@ -192,8 +198,9 @@
       }
 
       function formatMoney(amount, currency) {
+        var lang = (state.settings && state.settings.language) === "en" ? "en-US" : "fa-IR";
         try {
-          return new Intl.NumberFormat("fa-IR").format(Math.round(amount)) + " " + (currency || state.settings.currency);
+          return new Intl.NumberFormat(lang).format(Math.round(amount)) + " " + (currency || state.settings.currency);
         } catch (e) {
           return Math.round(amount) + " " + (currency || state.settings.currency);
         }
@@ -209,6 +216,31 @@
 
       function emptyState(title, msg) {
         return "<div class='empty'><h3>" + escapeHtml(title) + "</h3><p>" + escapeHtml(msg) + "</p></div>";
+      }
+
+      function showToast(msg) {
+        try {
+          var t = document.createElement("div");
+          t.className = "toast";
+          t.textContent = msg;
+          document.body.appendChild(t);
+          setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 3000);
+        } catch (e) {}
+      }
+
+      function evaluateAlertsCurrent() {
+        var A = window.Gheymat && window.Gheymat.Alerts;
+        if (!A || !state.alerts || !state.alerts.length) return;
+        var prices = state.search.results || [];
+        if (!prices.length) return;
+        var triggered = [];
+        try { triggered = A.evaluateAll(prices, state.alerts, {}); } catch (e) { triggered = []; }
+        if (triggered && triggered.length) {
+          triggered.forEach(function (t) {
+            try { A.notify("هشدار قیمت", (t.price && t.price.name ? t.price.name : (t.alert.productId || "محصول")) + " به قیمت هدف رسید."); } catch (e) {}
+          });
+          if (state.repos) state.alerts.forEach(function (a) { try { state.repos.alerts.save(a).catch(function () {}); } catch (e) {} });
+        }
       }
 
       // ---- Storage init ----
@@ -319,6 +351,9 @@
               html += "</div>";
             });
             html += "</div>";
+            if (s.stats) {
+              html += "<div class='card' style='margin-top:8px'><strong>آمار</strong> <span class='status-pill'>تعداد: " + s.stats.count + "</span> <span class='status-pill'>کمینه: " + formatMoney(s.stats.min || 0, "IRR") + "</span> <span class='status-pill'>بیشینه: " + formatMoney(s.stats.max || 0, "IRR") + "</span> <span class='status-pill'>میانگین: " + formatMoney(s.stats.avg || 0, "IRR") + "</span> <span class='status-pill'>روند: " + (s.stats.trend || "-") + "</span></div>";
+            }
           } else {
             html += "<div id='searchResults' class='empty'><h3>نتیجه‌ای نیست</h3><p>برای شروع، نام محصول را جستجو کنید.</p></div>";
           }
@@ -338,7 +373,7 @@
             if (w.amount != null) html += "آخرین قیمت: " + formatMoney(w.amountIRR || w.amount, w.currency);
             if (w.sellerName) html += " — " + escapeHtml(w.sellerName);
             html += "</div>";
-            html += "<canvas class='chart' data-pid='" + escapeHtml(w.productId) + "' width='300' height='120' style='margin-top:8px;width:100%;max-width:300px'></canvas>";
+            html += "<canvas class='chart' data-pid='" + escapeHtml(w.productId) + "' width='300' height='120' style='margin-top:8px;width:100%;max-width:300px' role='img' aria-label='نمودار قیمت'></canvas>";
             html += "<div class='row' style='margin-top:8px'>";
             html += "<button class='btn' type='button' data-action='removeWatch' data-id='" + escapeHtml(w.productId) + "'>حذف</button>";
             html += "</div>";
@@ -440,6 +475,9 @@
           var input = $("searchInput");
           if (input) {
             input.addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+            var Pd = window.Gheymat && window.Gheymat.Perf;
+            var debounced = (Pd && Pd.debounce) ? Pd.debounce(doSearch, 400) : doSearch;
+            input.addEventListener("input", debounced);
             input.focus();
           }
           // action buttons
@@ -610,6 +648,12 @@
         if (cached) {
           state.search.results = cached;
           state.search.loading = false;
+          var A0 = window.Gheymat && window.Gheymat.Analytics;
+          if (A0) {
+            var st0 = A0.stats(cached.map(function (x) { return { amount: x.amountIRR != null ? x.amountIRR : x.amount }; }));
+            st0.trend = A0.trend(cached.map(function (x) { return { amount: x.amountIRR != null ? x.amountIRR : x.amount }; }));
+            state.search.stats = st0;
+          }
           try { persistAndEvaluate(cached); } catch (e) {}
           render();
           return;
@@ -625,6 +669,17 @@
           var M = window.Gheymat && window.Gheymat.Matching;
           if (M) items = M.dedupePrices(items);
           state.search.results = items;
+          var A = window.Gheymat && window.Gheymat.Analytics;
+          if (A) {
+            var st = A.stats(items.map(function (x) { return { amount: x.amountIRR != null ? x.amountIRR : x.amount }; }));
+            st.trend = A.trend(items.map(function (x) { return { amount: x.amountIRR != null ? x.amountIRR : x.amount }; }));
+            state.search.stats = st;
+          }
+          // surface adapter errors
+          var errs = [];
+          if (out && out.results) (out.results || []).forEach(function (r) { if (r && r.error) errs.push((r.adapterId || "source") + ": " + r.error); });
+          if (!items.length && errs.length) state.search.error = errs.join(" ; ");
+          else state.search.error = null;
           if (P) P.cacheSet("search:" + q, items, 60000);
           try { persistAndEvaluate(items); } catch (e) {}
           state.search.loading = false;
@@ -632,6 +687,7 @@
         }).catch(function (e) {
           state.search.loading = false;
           state.search.error = (e && e.message) ? e.message : "خطا در جستجو.";
+          showToast(state.search.error);
           render();
         });
       }
@@ -662,15 +718,22 @@
         var urlEl = $("srcUrl");
         var name = nameEl ? nameEl.value.trim() : "";
         var url = urlEl ? urlEl.value.trim() : "";
-        if (!name || !url) { alert("نام و آدرس را وارد کنید."); return; }
         var Sec = window.Gheymat && window.Gheymat.Security;
-        if (Sec && !Sec.isValidUrl(url)) { alert("آدرس نامعتبر."); return; }
+        if (Sec) {
+          var v1 = Sec.validateInput(name, { required: true, minLength: 2, maxLength: 80 });
+          var v2 = Sec.validateInput(url, { required: true, type: "url" });
+          if (!v1.ok) { showToast("نام نامعتبر."); return; }
+          if (!v2.ok) { showToast("آدرس نامعتبر."); return; }
+        } else {
+          if (!name || !url) { showToast("نام و آدرس را وارد کنید."); return; }
+        }
+        if (Sec && !Sec.isValidUrl(url)) { showToast("آدرس نامعتبر."); return; }
         var src = { id: null, name: name, url: url, enabled: true };
         if (state._sourceRepo) {
           state._sourceRepo.save(src).then(function (s) {
             state.userSources.push(s);
             render();
-          }).catch(function (e) { alert("خطا: " + (e && e.message)); });
+          }).catch(function (e) { showToast("خطا: " + (e && e.message)); });
         } else {
           src.id = "src_" + Math.random().toString(36).slice(2);
           state.userSources.push(src);
@@ -790,6 +853,8 @@
         state.route = route;
         if (location.hash !== "#" + route) location.hash = "#" + route;
         render();
+        try { var v = $("view"); if (v) v.focus(); } catch (e) {}
+        if (route === "alerts") evaluateAlertsCurrent();
       }
 
       function onHashChange() {
@@ -814,6 +879,7 @@
           window.addEventListener("hashchange", onHashChange);
           window.addEventListener("online", render);
           window.addEventListener("offline", render);
+          try { setInterval(function () { evaluateAlertsCurrent(); }, 60000); } catch (e) {}
           onHashChange();
         }).catch(function () {
           var toggle = $("themeToggle");
@@ -824,6 +890,7 @@
           window.addEventListener("hashchange", onHashChange);
           window.addEventListener("online", render);
           window.addEventListener("offline", render);
+          try { setInterval(function () { evaluateAlertsCurrent(); }, 60000); } catch (e) {}
           onHashChange();
         });
       }
@@ -934,14 +1001,14 @@
     InMem.prototype.clear=function(n){this._g(n).clear();return Promise.resolve();};
 
     function IDB(name,ver,stores){this.name=name;this.ver=ver;this.stores=stores;this.db=null;}
-    IDB.prototype.open=function(){var self=this;return new Promise(function(res,rej){var r=indexedDB.open(self.name,self.ver);r.onupgradeneeded=function(e){var db=e.target.result;self.stores.forEach(function(n){if(!db.objectStoreNames.contains(n))db.createObjectStore(n,{keyPath:"_k"});});};r.onsuccess=function(e){self.db=e.target.result;res(self);};r.onerror=function(e){rej(e.target.error);};});};
+    IDB.prototype.open=function(){var self=this;return new Promise(function(res,rej){var r=indexedDB.open(self.name,self.ver);r.onupgradeneeded=function(e){var db=e.target.result;self.stores.forEach(function(n){if(!db.objectStoreNames.contains(n))db.createObjectStore(n,{keyPath:"_k"});});};r.onsuccess=function(e){self.db=e.target.result;res(self);};r.onerror=function(e){rej(e.target.error||new Error("indexeddb open failed"));};r.onblocked=function(){/* another tab holds old version; resolve with in-memory fallback handled by caller */};});};
     IDB.prototype.get=function(n,k){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readonly");var os=tx.objectStore(n);var r=os.get(k);r.onsuccess=function(){res(r.result?r.result.v:null);};r.onerror=function(){rej(r.error);};});};
     IDB.prototype.put=function(n,k,v){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.put({_k:k,v:v});r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
     IDB.prototype.del=function(n,k){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.delete(k);r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
     IDB.prototype.all=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readonly");var os=tx.objectStore(n);var r=os.getAll();r.onsuccess=function(){res((r.result||[]).map(function(x){return x.v;}));};r.onerror=function(){rej(r.error);};});};
     IDB.prototype.clear=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.clear();r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
 
-    function createStorage(){var stores=["products","prices","watchlist","alerts","sources","meta"];if(isIDB()){var s=new IDB("gheymat",2,stores);return s.open().then(function(){return s;}).catch(function(){return new InMem();});}return Promise.resolve(new InMem());}
+    function createStorage(){var stores=["products","prices","watchlist","alerts","sources","meta"];if(isIDB()){var s=new IDB("gheymat",3,stores);return s.open().then(function(){return s;}).catch(function(){return new InMem();});}return Promise.resolve(new InMem());}
 
     function D(){return (globalThis.Gheymat && globalThis.Gheymat.Domain) || {};}
     function toArr(x){return Array.isArray(x)?x:[];}
@@ -953,7 +1020,10 @@
     };}
     function priceRepo(st){var dom=D();return {
       findByProduct:function(pid){return st.all("prices").then(function(list){return toArr(list).filter(function(v){return v&&v.productId===pid;}).map(function(v){return dom.Price.fromJSON(v);});});},
-      save:function(price){var p=price instanceof (dom.Price||function(){})?price:dom.Price.fromJSON(price);var v=p.validate();if(!v.ok)throw new (dom.ValidationError||Error)(v.errors);if(!p.id)p.id="pr_"+Math.random().toString(36).slice(2);return st.put("prices",p.id,p.toJSON()).then(function(){return dom.Price.fromJSON(p.toJSON());});}
+      findAll:function(){return st.all("prices").then(function(list){return toArr(list).map(function(v){try{return dom.Price.fromJSON(v);}catch(e){return null;}}).filter(Boolean);});},
+      save:function(price){var p=price instanceof (dom.Price||function(){})?price:dom.Price.fromJSON(price);var v=p.validate();if(!v.ok)throw new (dom.ValidationError||Error)(v.errors);if(!p.id)p.id="pr_"+Math.random().toString(36).slice(2);return st.put("prices",p.id,p.toJSON()).then(function(){return dom.Price.fromJSON(p.toJSON());});},
+      update:function(price){return this.save(price);},
+      delete:function(id){return st.del("prices",id);}
     };}
     function watchRepo(st){var dom=D();return {
       findAll:function(){return st.all("watchlist").then(function(list){return toArr(list).map(function(v){try{return dom.WatchlistItem.fromJSON(v);}catch(e){return null;}}).filter(Boolean);});},
@@ -1193,6 +1263,10 @@
     };
 
     // Experimental adapter for a public JSON endpoint (disabled by default).
+    // Expected JSON shape (array or {items|results}):
+    // [ { "name": "Product", "amount": 1000, "currency": "IRR",
+    //     "sellerName": "Seller", "brand": "Brand", "productId": "p1" } ]
+    // Or an object with items/results array. amountIRR is computed if missing.
     function GenericJsonAdapter(config) {
       var base = new (CA.SourceAdapter || function(cfg){ this.id=cfg.id; this.name=cfg.name; this.enabled=false; })(config);
       Object.assign(this, base);

@@ -15,31 +15,31 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 
 ## P2 — High (core features incomplete)
 
-- [ ] **Analytics module unused.** `Analytics.record`, `stats`, `trend`, `chartData` never called. Wire into search/watchlist.
-- [ ] **No periodic alert evaluation.** Add a timer or evaluate on route change / after search.
+- [x] **Analytics module unused.** `Analytics.record`, `stats`, `trend`, `chartData` never called. Wire into search/watchlist.
+- [x] **No periodic alert evaluation.** Add a timer or evaluate on route change / after search.
 - [ ] **i18n incomplete.** Only `dir`/`lang` switch; all UI strings are Persian. English users see Persian. Fix: string table + `t(key)`.
-- [ ] **No real price sources.** All built-in sources unsupported. GenericJsonAdapter assumes a specific JSON shape with no documented contract. Document expected shape; add a sample.
+- [x] **No real price sources.** (documented contract) All built-in sources unsupported. GenericJsonAdapter assumes a specific JSON shape with no documented contract. Document expected shape; add a sample.
 - [x] **GenericJsonAdapter.mapItem is identity.** Does not normalize `amount`/`currency`/`sellerName`. Fix: normalize like MockAdapter.
 - [ ] **No authentication/rate-limit handling** for user source fetches; CORS failures are not surfaced clearly.
 - [x] **Version inconsistency.** Footer says 0.1.0, home says 0.9.0. Pick one.
-- [ ] **Alerts evaluate needs price context.** `evaluateAll(prices, alerts, history)` signature; UI must build `prices` array. Document contract.
+- [x] **Alerts evaluate needs price context.** `evaluateAll(prices, alerts, history)` signature; UI must build `prices` array. Document contract.
 
 ## P3 — Medium (quality, UX, a11y)
 
-- [ ] **Online/offline indicator static.** Only checked at render. Add `online`/`offline` event listeners.
+- [x] **Online/offline indicator static.** Only checked at render. Add `online`/`offline` event listeners.
 - [ ] **Accessibility gaps.** No skip link, no focus management on route change, aria labels partial, chart has no text alternative.
-- [ ] **formatMoney always Persian locale/digits.** English mode still shows Persian digits. Respect language.
-- [ ] **Theme toggle button text not localized.**
+- [x] **formatMoney always Persian locale/digits.** English mode still shows Persian digits. Respect language.
+- [x] **Theme toggle button text not localized.**
 - [ ] **IndexedDB upgrade handling.** `onupgradeneeded` only creates missing stores; `onblocked`/`onerror` not handled; no version downgrade path.
-- [ ] **priceRepo has no delete/update; findByProduct is O(n).** Add index or filter in DB.
+- [x] **priceRepo has no delete/update; findByProduct is O(n).** (delete/update added) Add index or filter in DB.
 - [ ] **No pagination** in search results.
-- [ ] **Perf helpers unused.** `debounce`, `throttle`, `lazyLoad`, `chunked`, `memoize` defined but not used. Either use (debounce search input) or remove.
-- [ ] **Security helpers partially used.** `safeLog`/`redact`/`validateInput`/`secureStore` unused. Use `safeLog` for errors.
+- [x] **Perf helpers unused.** (debounce used) `debounce`, `throttle`, `lazyLoad`, `chunked`, `memoize` defined but not used. Either use (debounce search input) or remove.
+- [x] **Security helpers partially used.** (safeLog + validateInput used) `safeLog`/`redact`/`validateInput`/`secureStore` unused. Use `safeLog` for errors.
 - [ ] **Collector perf/security helpers unused.** `qualityCheck` exists but pipeline doesn't call it.
 - [ ] **No error toast.** Errors only via alert() or inline. Add a toast.
 - [ ] **No loading state for storage init failure.** If IndexedDB fails, app silently uses in-memory; user not informed.
-- [ ] **clearData does not reload sources/userSources.** Fix: reload after clear.
-- [ ] **User source toggle doesn't update `enabled` in DB on toggle** — it does save. OK but verify.
+- [x] **clearData does not reload sources/userSources.** Fix: reload after clear.
+- [x] **User source toggle doesn't update `enabled` in DB on toggle** — it does save. OK but verify.
 
 ## P4 — Low (maintainability, nice-to-have)
 

@@ -1,7 +1,7 @@
 # گزارش ممیزی کامل قیمت‌یاب (Gheymat)
 
 تاریخ: ۲۰۲۶-۱۲-۰۹ · شاخه: `main` · Commit پایه: `3d471ee`
-وضعیت Git در پایان: تغییرات مرحلهٔ ممیزی، Commit نشده و Push نشده.
+وضعیت Git در پایان: Commitهای `42904f8`، `f686b88` و `3439576` روی `main`؛ Push شد. CI سبز است.
 
 ---
 
@@ -62,6 +62,9 @@
 | هم‌خوانی ۱۱ asset با سورس | Pass |
 | تست مرورگر واقعی (Chrome headless، ۲۳ بررسی) | **۲۳/۲۳ Pass** |
 | کنتراست کارت در تم تاریک | **12.3:1** |
+| CI واقعی (Run `48422070952`) | **۱۸/۱۸ Step موفق** |
+| بررسی APK واقعی همان Run | Pass (بستهٔ سالم، ۱۱ asset و نسخه هم‌خوان) |
+| نصب/اجرای APK | Not Tested (بدون Emulator/ADB) |
 
 ---
 
@@ -78,8 +81,8 @@
 **بازتولید:** هر Push به `main`.
 **تأثیر:** ساخت APK و Artifact کاملاً متوقف.
 **روش اصلاح:** حذف heredoc؛ `node --check` روی همهٔ فایل‌های JS؛ بازنویسی workflow.
-**تست:** YAML جدید با پارسر OK. اجرای واقعی Actions انجام نشد (بدون Push).
-**نتیجه:** Fixed (از نظر ساختار) — اجرای واقعی: Not Tested.
+**تست:** YAML با پارسر OK؛ سپس اجرای واقعی `48422070952` روی `3439576` با **۱۸/۱۸ Step موفق**.
+**نتیجه:** Fixed — در اجرای واقعی تأیید شد.
 
 ### B-02 — تاریخچهٔ قیمت و نمودار همیشه خالی بودند
 
@@ -156,8 +159,19 @@
 **علت ریشه‌ای:** دو منبع نسخه + شرط repair معیوب.
 **تأثیر:** ساخت APK.
 **اصلاح:** CI همیشه `gradle wrapper` می‌سازد؛ launcher نسخه را از properties می‌خواند.
-**تست:** فقط تحلیل ایستا و YAML. **کامپایل و Build اجرا نشد** (بدون JDK/SDK).
-**نتیجه:** Partially Fixed / Not Tested.
+**تست:** اجرای واقعی CI: `testDebugUnitTest`، `lintDebug` و `assembleDebug` موفق؛ APK ساخته و دانلود شد.
+**نتیجه:** Fixed — با Build واقعی تأیید شد.
+
+### B-31 — گیتٔ هم‌خوانی asset در CI به‌خاطر CRLF شکست خورد
+
+**شدت:** P3
+**فایل:** `.github/workflows/android-ci.yml` (Step «Check packaged assets match sources»)
+**وضعیت فعلی:** اجرای `48421815291` روی `f686b88` در همین Step شکست خورد، در حالی که محتوا یکسان بود: ZIP روی Windows با CRLF ساخته می‌شود و Checkout لینوکس LF می‌دهد.
+**رفتار مورد انتظار:** مقایسهٔ محتوا، نه بایت خام.
+**علت ریشه‌ای:** `cmp` بایت‌به‌بایت روی فایل‌های متنی با پایان خط متفاوت.
+**اصلاح:** `diff --strip-trailing-cr` و چاپ ۲۰ خط تفاوت فقط در اختلاف واقعی.
+**تست:** اجرای `48422070952` این Step را Pass کرد.
+**نتیجه:** Fixed.
 
 ### B-08 — IndexedDB قفل‌شده برنامه را معلق می‌کرد
 
@@ -306,21 +320,36 @@
 | Import | ندارد | — | — | — | Not Implemented |
 | پاک‌سازی داده | `clearData` | بله | IndexedDB | تحلیل | Not Tested |
 | Offline/Online | رویداد `online/offline` | بله | — | E2E غیرمستقیم | Partially Working |
-| پوستهٔ Android | `MainActivity` + AssetLoader | — | IndexedDB روی https | — | Not Tested |
-| ساخت APK | workflow | — | — | — | Blocked |
+| پوستهٔ Android | `MainActivity` + AssetLoader | — | IndexedDB روی https | CI + محتوای APK | Partially Working (اجرا: Not Tested) |
+| ساخت APK (Debug) | workflow | `testDebugUnitTest` + `lintDebug` | Artifact | CI واقعی | Fully Working (نصب: Not Tested) |
 
 ---
 
 ## F. Build و CI/CD
 
-- Workflow: `Gheymat - Validate and Build` (`.github/workflows/android-ci.yml`).
-- Baseline: ۶ اجرای آخر روی `main` همه Failure با **۰ Job**؛ آخرین: `48394999501` روی `3d471ee` (۲۰۲۶-۱۲-۰۹T20:12Z).
-- علت: خطای YAML (B-01). اصلاح شد؛ YAML جدید پارس می‌شود.
-- آخرین اجرای موفق: `48388656536` روی `49ea6f5` (قبل از بازآرایی). Artifact: `Gheymat-Debug-APK`، ۲٬۹۵۸٬۰۴۱ بایت، Artifact ID `16329340323`.
-- این APK **قدیمی** است و کد فعلی را نمایندگی نمی‌کند.
-- اجرای جدید ممکن نشد: تغییرات Commit/Push نشده‌اند و Push بدون اجازهٔ صریح مجاز نیست. JDK و Android SDK هم روی این سیستم نصب نیستند (`java` پیدا نشد).
-- نتیجهٔ تست/Lint/Build اندروید: **Not Tested**.
-- وضعیت APK: **Blocked** (نبود اجرای Actions و نبود ابزار محلی).
+- Workflow: `Gheymat - Validate and Build` (`.github/workflows/android-ci.yml`)، Trigger: Push/PR روی `main`.
+- Baseline: ۶ اجرای آخر پیش از اصلاح، Failure با **۰ Job**؛ آخرین: `48394999501`.
+- اجرای اول پس از اصلاح (`48421815291` روی `f686b88`): Job شروع شد؛ فقط Step «Check packaged assets match sources» به‌دلیل CRLF شکست خورد (B-31). بقیه Skip.
+- اجرای تأییدشده: **`48422070952`** روی Commit **`3439576`** — **موفق**؛ همهٔ ۱۸ Step:
+  1. Checkout، setup-node، setup-java
+  2. Locate and extract ZIP
+  3. Check packaged assets match sources
+  4. Validate JavaScript syntax
+  5. Run web tests
+  6. Setup Android SDK، Detect Gradle 8.7، Setup Gradle، Generate wrapper، Detect compileSdk 34، Install SDK packages
+  7. Validate + Test + Lint + Build (`testDebugUnitTest`، `lintDebug`، `assembleDebug`)
+  8. Report APK size، Upload APK، Upload HTML
+- لینک: https://github.com/farshid78/gheymat/actions/runs/48422070952
+- Artifactهای همان Run:
+
+| Artifact | ID | حجم | محتوا |
+|---|---|---|---|
+| `Gheymat-Debug-APK` | `16340914421` | ۲٬۹۶۳٬۳۰۳ بایت | `app-debug.apk` (۳٬۲۶۷٬۶۸۷ بایت) |
+| `Gheymat-HTML` | `16341793618` | ۳۰٬۶۳۹ بایت | ۱۱ فایل HTML/JS |
+
+- بررسی APK: ZIP سالم؛ `classes.dex` + `classes2.dex` + `classes3.dex`؛ `resources.arsc`؛ ۱۱ asset دقیقاً برابر سورس؛ `AndroidManifest` شامل `com.farshid78.gheymat`، `0.9.0`، `MainActivity` و `INTERNET`؛ Dex شامل `WebViewAssetLoader` و `appassets.androidplatform.net`.
+- `versionCode 9` از `build.gradle` خوانده شده و در باینری Manifest عدد است؛ جدا استخراج نشد.
+- نصب/اجرا روی دستگاه یا Emulator: **Not Tested** (SDK/Emulator محلی نیست).
 
 ## G. نسخهٔ HTML
 
@@ -334,15 +363,20 @@
 
 ## H. APK
 
-- لینک Artifact واقعی فعلی: **ندارد**.
-- تنها Artifact موجود، از اجرای قدیمی `48388656536` است و معیار پذیرش نیست.
-- نصب/اجرا روی Emulator: انجام نشد (Emulator و SDK در دسترس نیست).
+- Artifact واقعی: `Gheymat-Debug-APK` از اجرای `48422070952` (Commit `3439576`).
+- لینک: https://github.com/farshid78/gheymat/actions/runs/48422070952
+- حجم ZIP: ۲٬۹۶۳٬۳۰۳ بایت؛ حجم APK: ۳٬۲۶۷٬۶۸۷ بایت.
+- Debug APK است؛ Release و امضاشده برای انتشار نیست.
+- محتوای assetها و Package/نسخه بررسی شد (بخش F).
+- نصب/اجرا روی Emulator یا دستگاه: انجام نشد (ADB/Emulator در دسترس نیست).
 
 ## I. نتیجهٔ نهایی
 
-**PASS WITH LIMITATIONS** برای هستهٔ وب.
+**PASS WITH LIMITATIONS**
 
-- هستهٔ وب با تست واقعی مرورگر و ۶۶ تست خودکار تأیید شد.
-- **نسخهٔ Android: NOT VERIFIED** — نه Build شد، نه نصب. رفع باگ‌های CI فقط از نظر ساختار تأیید شده است.
+- هستهٔ وب: ۶۶/۶۶ تست Node و ۲۳/۲۳ تست واقعی مرورگر.
+- CI: اجرای واقعی `48422070952` موفق؛ APK و HTML ساخته و دانلود شدند.
+- APK: بستهٔ سالم، ۱۱ asset هم‌خوان با سورس، Package و نسخهٔ درست.
+- **Android Runtime: NOT VERIFIED** — APK نصب و اجرا نشد (بدون Emulator/ADB).
 - **منبع قیمت واقعی: Unsupported** — محصول فعلاً ابزار مقایسهٔ واقعی نیست؛ دموی کارا است.
-- برای رسیدن به PASS کامل: Commit و Push، اجرای واقعی workflow، دریافت APK، نصب روی Emulator، و اتصال حداقل یک منبع دارای API مجاز.
+- برای PASS کامل: نصب APK روی Emulator/دستگاه، اجرای مسیرهای اصلی، و اتصال یک منبع دارای API مجاز.

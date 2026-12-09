@@ -41,6 +41,17 @@ jobs:
           echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "root: $ROOT"
 
+      - name: Run web domain tests (if present)
+        shell: bash
+        run: |
+          set -euo pipefail
+          T=$(find extracted -path '*/tests/*.test.js' | head -1)
+          if [ -n "$T" ]; then
+            node --test "$T"
+          else
+            echo "no web tests found"
+          fi
+
       - name: Setup Android SDK
         shell: bash
         run: |

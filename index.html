@@ -811,7 +811,7 @@
     // ---- Data quality rules ----
     function qualityCheck(item) {
       var errors = [];
-      if (!item || typeof item !== "object") errors.push("item not object");
+      if (!item || typeof item !== "object") { errors.push("item not object"); return { ok: false, errors: errors }; }
       if (!item.productId && !item.name) errors.push("missing product identity");
       if (typeof item.amount !== "number" || isNaN(item.amount) || item.amount < 0) errors.push("invalid amount");
       if (item.amount > 1e12) errors.push("amount too large");

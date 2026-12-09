@@ -19,9 +19,9 @@ Never claim a file, commit, test, or build exists unless verified.
 
 Current Status
 
-- Current stage: 11
-- Last completed stage: Stage 11 — Security and Privacy
-- Next stage: Stage 12 — Testing and Quality Assurance
+- Current stage: 12
+- Last completed stage: Stage 12 — Testing and Quality Assurance
+- Next stage: Stage 13 — Documentation and Deployment
 - Overall status: Stage 1 completed; WebView host + HTML source of truth
 
 Completed Stages

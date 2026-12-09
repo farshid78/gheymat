@@ -4,14 +4,14 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 
 ## P1 — Critical (fix before release)
 
-- [ ] **CI only runs 1 of 10 test files.** `android-ci.yml` runs `node --test "$T"` where `$T` is the first match. Fix: `node --test 'extracted/**/tests/*.test.js'` (or copy tests). Currently 9 test files never run in CI.
-- [ ] **Search results are not persisted.** `CollectionPipeline` returns items but they are never saved to `priceRepo`/`productRepo`. So price history, charts, and alerts have no data. Fix: after `dedupePrices`, save each item's price via `state.repos.prices.save` and product via `state.repos.products.save`.
-- [ ] **Alerts never evaluate.** `Alerts.evaluateAll` exists but UI never calls it. Fix: after a search completes, call `evaluateAll` with current prices + alerts; trigger notifications for triggered alerts.
-- [ ] **Watchlist shows no price.** `addToWatchlist` stores only name. `w.amount` is never set. Fix: include latest price when adding; update on search.
-- [ ] **clearData wipes theme/settings.** `localStorage.clear()` removes `gheymat.theme` and `gheymat.settings`. Fix: remove only data keys, or reload settings after.
-- [ ] **exportData is inconsistent.** UI builds a `data` object but then calls `Storage.downloadExport(state.db)` which exports all stores. The `data` variable is unused. Fix: either use `data` (Blob) or remove it.
-- [ ] **bindViewEvents swallows errors silently.** `catch (e) { /* ignore */ }` hides failures. Fix: log via `safeLog` or show a toast.
-- [ ] **Chart always empty** because prices are never saved (depends on P1-2). Fix together.
+- [x] **CI only runs 1 of 10 test files.** `android-ci.yml` runs `node --test "$T"` where `$T` is the first match. Fix: `node --test 'extracted/**/tests/*.test.js'` (or copy tests). Currently 9 test files never run in CI.
+- [x] **Search results are not persisted.** `CollectionPipeline` returns items but they are never saved to `priceRepo`/`productRepo`. So price history, charts, and alerts have no data. Fix: after `dedupePrices`, save each item's price via `state.repos.prices.save` and product via `state.repos.products.save`.
+- [x] **Alerts never evaluate.** `Alerts.evaluateAll` exists but UI never calls it. Fix: after a search completes, call `evaluateAll` with current prices + alerts; trigger notifications for triggered alerts.
+- [x] **Watchlist shows no price.** `addToWatchlist` stores only name. `w.amount` is never set. Fix: include latest price when adding; update on search.
+- [x] **clearData wipes theme/settings.** `localStorage.clear()` removes `gheymat.theme` and `gheymat.settings`. Fix: remove only data keys, or reload settings after.
+- [x] **exportData is inconsistent.** UI builds a `data` object but then calls `Storage.downloadExport(state.db)` which exports all stores. The `data` variable is unused. Fix: either use `data` (Blob) or remove it.
+- [x] **bindViewEvents swallows errors silently.** `catch (e) { /* ignore */ }` hides failures. Fix: log via `safeLog` or show a toast.
+- [x] **Chart always empty** because prices are never saved (depends on P1-2). Fix together.
 
 ## P2 — High (core features incomplete)
 
@@ -19,9 +19,9 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 - [ ] **No periodic alert evaluation.** Add a timer or evaluate on route change / after search.
 - [ ] **i18n incomplete.** Only `dir`/`lang` switch; all UI strings are Persian. English users see Persian. Fix: string table + `t(key)`.
 - [ ] **No real price sources.** All built-in sources unsupported. GenericJsonAdapter assumes a specific JSON shape with no documented contract. Document expected shape; add a sample.
-- [ ] **GenericJsonAdapter.mapItem is identity.** Does not normalize `amount`/`currency`/`sellerName`. Fix: normalize like MockAdapter.
+- [x] **GenericJsonAdapter.mapItem is identity.** Does not normalize `amount`/`currency`/`sellerName`. Fix: normalize like MockAdapter.
 - [ ] **No authentication/rate-limit handling** for user source fetches; CORS failures are not surfaced clearly.
-- [ ] **Version inconsistency.** Footer says 0.1.0, home says 0.9.0. Pick one.
+- [x] **Version inconsistency.** Footer says 0.1.0, home says 0.9.0. Pick one.
 - [ ] **Alerts evaluate needs price context.** `evaluateAll(prices, alerts, history)` signature; UI must build `prices` array. Document contract.
 
 ## P3 — Medium (quality, UX, a11y)

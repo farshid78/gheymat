@@ -45,9 +45,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          T=$(find extracted -path '*/tests/*.test.js' | head -1)
-          if [ -n "$T" ]; then
-            node --test "$T"
+          mapfile -t TESTS < <(find extracted -path '*/tests/*.test.js' | sort)
+          if [ "${#TESTS[@]}" -gt 0 ]; then
+            node --test "${TESTS[@]}"
           else
             echo "no web tests found"
           fi

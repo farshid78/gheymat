@@ -104,7 +104,7 @@
 
     <main class="view" id="view" role="main"></main>
 
-    <footer>قیمت‌یاب — ذخیره‌سازی محلی در مرورگر/WebView. نسخه 0.1.0</footer>
+    <footer>قیمت‌یاب — ذخیره‌سازی محلی در مرورگر/WebView. نسخه 0.9.0</footer>
   </div>
 
   <script>
@@ -430,7 +430,7 @@
         document.querySelectorAll("#tabs button").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-route") === state.route);
         });
-        try { bindViewEvents(); } catch (e) { /* ignore */ }
+        try { bindViewEvents(); } catch (e) { var SecBV = window.Gheymat && window.Gheymat.Security; if (SecBV && SecBV.safeLog) SecBV.safeLog("bindViewEvents error", e); else if (typeof console !== "undefined") console.error(e); }
       }
 
       function bindViewEvents() {
@@ -533,6 +533,63 @@
         }
       }
 
+      function persistAndEvaluate(items) {
+        items = items || [];
+        items.forEach(function (it) {
+          if (!it.productId) it.productId = "p_" + String(it.name || it.productName || "product").toLowerCase().replace(/\s+/g, "_").slice(0, 40);
+          if (!it.sellerId) it.sellerId = "s_" + String(it.sellerName || "seller").toLowerCase().replace(/\s+/g, "_").slice(0, 40);
+          if (it.amountIRR == null) {
+            var C = window.Gheymat && window.Gheymat.Collector;
+            var nc = (C && C.normalizeCurrency) ? C.normalizeCurrency(it.amount, it.currency) : { amountIRR: it.amount };
+            it.amountIRR = nc.amountIRR;
+          }
+        });
+        if (state.repos) {
+          items.forEach(function (it) {
+            try {
+              var D = window.Gheymat.Domain;
+              var prod = new D.Product({ id: it.productId, name: it.name || it.productName || "محصول", brand: it.brand || null });
+              state.repos.products.save(prod).catch(function () {});
+            } catch (e) {}
+            try {
+              var D2 = window.Gheymat.Domain;
+              var price = new D2.Price({ productId: it.productId, sellerId: it.sellerId, amount: it.amount, currency: it.currency || "IRR", amountIRR: it.amountIRR, sourceId: it.sourceId, observedAt: it.observedAt });
+              state.repos.prices.save(price).catch(function () {});
+            } catch (e) {}
+          });
+        }
+        var A = window.Gheymat && window.Gheymat.Alerts;
+        if (A && state.alerts && state.alerts.length) {
+          var triggered = [];
+          try { triggered = A.evaluateAll(items, state.alerts, {}); } catch (e) { triggered = []; }
+          if (triggered && triggered.length) {
+            triggered.forEach(function (t) {
+              try { A.notify("هشدار قیمت", (t.price && t.price.name ? t.price.name : (t.alert.productId || "محصول")) + " به قیمت هدف رسید."); } catch (e) {}
+            });
+            if (state.repos) {
+              state.alerts.forEach(function (a) {
+                try { state.repos.alerts.save(a).catch(function () {}); } catch (e) {}
+              });
+            }
+          }
+        }
+        if (state.repos && state.watchlist && state.watchlist.length) {
+          state.watchlist.forEach(function (w) {
+            var match = null;
+            items.forEach(function (it) { if (!match && (it.productId === w.productId || it.name === w.name)) match = it; });
+            if (match) {
+              w.amount = match.amount;
+              w.amountIRR = match.amountIRR;
+              w.currency = match.currency;
+              w.sellerName = match.sellerName;
+              w.sellerId = match.sellerId;
+              w.sourceId = match.sourceId;
+              try { state.repos.watchlist.save(w).catch(function () {}); } catch (e) {}
+            }
+          });
+        }
+      }
+
       function doSearch() {
         var input = $("searchInput");
         var raw = input ? input.value : "";
@@ -553,6 +610,7 @@
         if (cached) {
           state.search.results = cached;
           state.search.loading = false;
+          try { persistAndEvaluate(cached); } catch (e) {}
           render();
           return;
         }
@@ -568,6 +626,7 @@
           if (M) items = M.dedupePrices(items);
           state.search.results = items;
           if (P) P.cacheSet("search:" + q, items, 60000);
+          try { persistAndEvaluate(items); } catch (e) {}
           state.search.loading = false;
           render();
         }).catch(function (e) {
@@ -579,7 +638,17 @@
 
       function addToWatchlist(id, name) {
         if (!id) return;
+        var srcItem = null;
+        (state.search.results || []).forEach(function (r) { if (!srcItem && ((r.productId || r.name) === id || r.name === name)) srcItem = r; });
         var item = { productId: id, name: name, addedAt: new Date().toISOString() };
+        if (srcItem) {
+          item.amount = srcItem.amount;
+          item.amountIRR = srcItem.amountIRR;
+          item.currency = srcItem.currency;
+          item.sellerName = srcItem.sellerName;
+          item.sellerId = srcItem.sellerId;
+          item.sourceId = srcItem.sourceId;
+        }
         if (state.repos) {
           state.repos.watchlist.save(item).then(function () { return loadWatchlist(); }).then(function () { render(); });
         } else {
@@ -682,10 +751,10 @@
       }
 
       function exportData() {
-        var data = { settings: state.settings, watchlist: state.watchlist, alerts: state.alerts, exportedAt: new Date().toISOString() };
         if (window.Gheymat && window.Gheymat.Storage && window.Gheymat.Storage.downloadExport && state.db) {
           window.Gheymat.Storage.downloadExport(state.db);
         } else {
+          var data = { settings: state.settings, watchlist: state.watchlist, alerts: state.alerts, exportedAt: new Date().toISOString() };
           var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
           downloadBlob(blob, "gheymat-export.json");
         }
@@ -701,13 +770,19 @@
 
       function clearData() {
         if (!confirm("همه داده‌های محلی پاک شوند؟")) return;
-        try { localStorage.clear(); } catch (e) { /* ignore */ }
+        var done = function () {
+          state.watchlist = []; state.alerts = []; state.userSources = [];
+          state.search = { query: "", results: [], loading: false, error: null };
+          loadSources();
+          var P = window.Gheymat && window.Gheymat.Perf;
+          if (P && P.cacheClear) P.cacheClear();
+          render();
+        };
         if (state.repos && window.Gheymat && window.Gheymat.Storage && window.Gheymat.Storage.clearAll) {
-          window.Gheymat.Storage.clearAll(state.db);
+          Promise.resolve(window.Gheymat.Storage.clearAll(state.db)).then(function () { return loadUserSources(); }).then(done).catch(done);
+        } else {
+          done();
         }
-        state.watchlist = []; state.alerts = [];
-        state.search = { query: "", results: [], loading: false, error: null };
-        render();
       }
 
       function setRoute(route) {
@@ -737,6 +812,8 @@
             b.addEventListener("click", function () { setRoute(b.getAttribute("data-route")); });
           });
           window.addEventListener("hashchange", onHashChange);
+          window.addEventListener("online", render);
+          window.addEventListener("offline", render);
           onHashChange();
         }).catch(function () {
           var toggle = $("themeToggle");
@@ -745,6 +822,8 @@
             b.addEventListener("click", function () { setRoute(b.getAttribute("data-route")); });
           });
           window.addEventListener("hashchange", onHashChange);
+          window.addEventListener("online", render);
+          window.addEventListener("offline", render);
           onHashChange();
         });
       }
@@ -790,10 +869,13 @@
 
     var Seller = makeModel("Seller", ["id","name","url","rating","createdAt"], function(m){ var e=[]; if(!m.name||!String(m.name).trim()) e.push("name required"); if(m.rating!=null&&(isNaN(m.rating)||m.rating<0||m.rating>5)) e.push("rating 0..5"); return e; });
 
-    var Price = makeModel("Price", ["id","productId","sellerId","amount","currency","observedAt","sourceId","isValid"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(!m.sellerId) e.push("sellerId required"); if(isNaN(m.amount)||m.amount<0) e.push("amount>=0"); if(!m.currency) e.push("currency required"); return e; });
-    // normalize amount/currency/isValid
+    var FX = { IRR: 1, IRT: 10, USD: 500000, EUR: 550000 };
+    function toIRR(amount, currency) { currency = (currency || "IRR").toUpperCase(); var rate = FX[currency] || 1; return Number(amount) * rate; }
+    var Price = makeModel("Price", ["id","productId","sellerId","amount","currency","amountIRR","observedAt","sourceId","isValid"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(!m.sellerId) e.push("sellerId required"); if(isNaN(m.amount)||m.amount<0) e.push("amount>=0"); if(!m.currency) e.push("currency required"); return e; });
+    // normalize amount/currency/isValid/amountIRR
     var _Pr=Price;
-    Price=function(data){ data=data||{}; _Pr.call(this,data); this.amount=Number(data.amount); this.currency=data.currency||"IRR"; this.observedAt=data.observedAt||nowIso(); this.isValid=(data.isValid==null)?true:!!data.isValid; };
+    Price=function(data){ data=data||{}; _Pr.call(this,data); this.amount=Number(data.amount); this.currency=data.currency||"IRR"; this.amountIRR=(data.amountIRR==null)?toIRR(this.amount,this.currency):Number(data.amountIRR); this.observedAt=data.observedAt||nowIso(); this.isValid=(data.isValid==null)?true:!!data.isValid; };
+    Price.toIRR = toIRR;
     Price.prototype=Object.create(_Pr.prototype);
     Price.prototype.constructor=Price;
     Price.fromJSON=_Pr.fromJSON;
@@ -813,7 +895,7 @@
     SearchQuery.prototype.constructor=SearchQuery;
     SearchQuery.fromJSON=_SQ.fromJSON;
 
-    var WatchlistItem = makeModel("WatchlistItem", ["id","productId","addedAt","targetPrice"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(m.targetPrice!=null&&(isNaN(m.targetPrice)||m.targetPrice<0)) e.push("targetPrice>=0"); return e; });
+    var WatchlistItem = makeModel("WatchlistItem", ["id","productId","name","productName","amount","amountIRR","currency","sellerName","sellerId","sourceId","addedAt","targetPrice"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(m.targetPrice!=null&&(isNaN(m.targetPrice)||m.targetPrice<0)) e.push("targetPrice>=0"); return e; });
 
     var PriceAlert = makeModel("PriceAlert", ["id","productId","targetPrice","direction","enabled","createdAt","lastTriggeredAt"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(isNaN(m.targetPrice)) e.push("targetPrice number"); if(m.direction!=="below"&&m.direction!=="above") e.push("direction below/above"); return e; });
     var _PA=PriceAlert;
@@ -1141,7 +1223,24 @@
     };
     GenericJsonAdapter.prototype.normalize = function (items, adapterId) {
       var self = this;
-      return (items || []).map(function (it) { return self.mapItem(it); });
+      return (items || []).map(function (it) {
+        var m = self.mapItem(it) || {};
+        var nc = null;
+        try { var C = (globalThis.Gheymat && globalThis.Gheymat.Collector); if (C && C.normalizeCurrency) nc = C.normalizeCurrency(m.amount, m.currency); } catch (e) {}
+        return {
+          productId: m.productId || null,
+          name: m.name || m.productName || null,
+          brand: m.brand || null,
+          sellerId: m.sellerId || null,
+          sellerName: m.sellerName || null,
+          amount: Number(m.amount),
+          currency: (m.currency || "IRR").toUpperCase(),
+          amountIRR: (nc ? nc.amountIRR : (m.amountIRR != null ? m.amountIRR : Number(m.amount))),
+          sourceId: adapterId || self.id,
+          observedAt: m.observedAt || new Date().toISOString(),
+          isValid: true
+        };
+      });
     };
 
     // Registry of known sources (verified status).

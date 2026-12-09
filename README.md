@@ -22,6 +22,16 @@ node -e "const h=require('http'),f=require('fs');h.createServer((q,s)=>f.readFil
 
 Then open `http://127.0.0.1:5173/index.html`. With `file://`, some browsers block IndexedDB and the app falls back to memory storage (it shows a warning).
 
+## Real data (local proxy)
+
+Browsers block cross-origin reads (CORS), so a page cannot call price APIs directly. For real search results, run the small local proxy:
+
+```bash
+node tools/gheymat-proxy.js
+```
+
+It listens on `http://127.0.0.1:8787/search?q=...` and returns Torob search rows (product name, shop price in Toman, seller) with CORS enabled. In the app, open «منابع» and click «افزودن Torob (پروکسی محلی)», then disable the mock source. The proxy keeps its own app open; it does not bypass any login, and it only reads Torob's public search endpoint. It does not work in the APK: on a phone, `127.0.0.1` is the phone itself, not your PC.
+
 ## Tests
 
 ```bash
@@ -34,7 +44,7 @@ Push to `main`; GitHub Actions extracts the ZIP, runs the web tests, regenerates
 
 ## Current status
 
-- Price sources: only the labelled demo source (`mock-demo`) is active. Digikala, Torob and Emalls are `unsupported` (no verified public API).
+- Price sources: the labelled demo source (`mock-demo`) is active by default. Real prices arrive through the local Torob proxy (`tools/gheymat-proxy.js`). Digikala's own API blocks non-browser clients and sends no CORS header, so it cannot be read from this page directly.
 - Alerts are evaluated while the app is open. There is no background push service.
 - Android build and runtime are not verified in this workspace.
 - Version 0.9.0. No release signing is configured; CI produces a debug APK only.

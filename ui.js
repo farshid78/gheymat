@@ -440,6 +440,8 @@
           html += "<input id='srcUrl' type='text' placeholder='https://...' />";
           html += "<button id='addSrcBtn' class='btn primary' type='button'>افزودن</button>";
           html += "</div>";
+          html += "<div class='row' style='margin-top:8px'><button id='addTorobPreset' class='btn' type='button'>افزودن Torob (پروکسی محلی)</button></div>";
+          html += "<p style='color:var(--muted);font-size:.8rem;margin:4px 0 0'>برای دادهٔ واقعی، در ترمینال اجرا کنید: node tools/gheymat-proxy.js</p>";
           html += "<div id='userSrcList' style='margin-top:8px'></div>";
           html += "</div>";
           html += "</section>";
@@ -568,6 +570,8 @@
           }
           var addBtn = $("addSrcBtn");
           if (addBtn) addBtn.addEventListener("click", addUserSource);
+          var presetBtn = $("addTorobPreset");
+          if (presetBtn) presetBtn.addEventListener("click", addTorobPresetSource);
         }
         if (state.route === ROUTES.SETTINGS) {
           var lang = $("langSelect");
@@ -733,6 +737,20 @@
           state.repos.watchlist.save(item).then(function () { return loadWatchlist(); }).then(function () { render(); });
         } else {
           if (!state.watchlist.some(function (w) { return w.productId === id; })) state.watchlist.push(item);
+          render();
+        }
+      }
+
+      function addTorobPresetSource() {
+        var url = "http://127.0.0.1:8787/search";
+        if ((state.userSources || []).some(function (s) { return s.url === url; })) { showToast("منبع Torob از قبل اضافه شده است."); return; }
+        var src = { id: null, name: "Torob (پروکسی محلی)", url: url, enabled: true };
+        clearSearchCache();
+        if (state._sourceRepo) {
+          state._sourceRepo.save(src).then(function (s) { state.userSources.push(s); render(); }).catch(function (e) { showToast("خطا: " + (e && e.message)); });
+        } else {
+          src.id = "src_" + Math.random().toString(36).slice(2);
+          state.userSources.push(src);
           render();
         }
       }

@@ -120,13 +120,15 @@
       } catch (e) {}
     }
     function toggleSource(id) {
-      SOURCES.forEach(function (s) {
-        if (s.id === id) {
-          s.enabled = !s.enabled;
-          if (s.adapter) s.adapter.enabled = s.enabled;
-        }
-      });
+      var target = null;
+      SOURCES.forEach(function (s) { if (s.id === id) target = s; });
+      if (!target) return false;
+      // Unsupported sources have no adapter: enabling them would only mislead the UI.
+      if (!target.adapter) return false;
+      target.enabled = !target.enabled;
+      target.adapter.enabled = target.enabled;
       saveEnabledState();
+      return true;
     }
     // Build adapters list for pipeline (all built-in sources, for backward compat/tests).
     function buildAdapters() {
@@ -159,7 +161,7 @@
       });
       return adapters;
     }
-    function listSources() { return SOURCES.map(function (s){ return { id: s.id, name: s.name, status: s.status, enabled: (s.adapter ? s.adapter.enabled : !!s.enabled), builtin: true }; }); }
+    function listSources() { return SOURCES.map(function (s){ return { id: s.id, name: s.name, status: s.status, reason: s.reason || null, enabled: (s.adapter ? s.adapter.enabled : !!s.enabled), builtin: true }; }); }
     loadEnabledState();
 
     var SourcesNS = {

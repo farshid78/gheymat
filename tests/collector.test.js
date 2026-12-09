@@ -35,9 +35,23 @@ test("MockAdapter collect", async () => {
     { name: "Phone", amount: 100, currency: "IRR", sellerName: "S1" },
     { name: "Bad", amount: -5, currency: "IRR", sellerName: "S2" }
   ]);
-  const res = await adapter.collect("phone");
+  const res = await adapter.collect("");
   assert.equal(res.items.length, 1);
   assert.equal(res.rejected.length, 1);
+});
+
+test("MockAdapter filters its fixed data by query", async () => {
+  const ctx = load();
+  const C = ctx.Gheymat.Collector;
+  const adapter = new C.MockAdapter({ id: "m2" }, [
+    { name: "Laptop Pro", amount: 100, currency: "IRR", sellerName: "S1" },
+    { name: "Phone X", amount: 200, currency: "IRR", sellerName: "S2" }
+  ]);
+  const res = await adapter.collect("laptop");
+  assert.equal(res.items.length, 1);
+  assert.equal(res.items[0].name, "Laptop Pro");
+  const all = await adapter.collect("");
+  assert.equal(all.items.length, 2);
 });
 
 test("CollectionPipeline aggregates", async () => {
@@ -46,7 +60,7 @@ test("CollectionPipeline aggregates", async () => {
   const a1 = new C.MockAdapter({ id: "a1" }, [{ name: "P1", amount: 50, currency: "IRR", sellerName: "S" }]);
   const a2 = new C.MockAdapter({ id: "a2" }, [{ name: "P2", amount: 70, currency: "IRR", sellerName: "S" }]);
   const pipeline = new C.CollectionPipeline([a1, a2]);
-  const out = await pipeline.run("q");
+  const out = await pipeline.run("");
   assert.equal(out.total, 2);
   assert.equal(out.results.length, 2);
 });

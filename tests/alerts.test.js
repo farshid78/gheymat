@@ -53,6 +53,20 @@ test("Watchlist", () => {
   assert.equal(w.has("p1"), false);
 });
 
+test("alert type survives storage and still evaluates", async () => {
+  const { ctx } = loadModules(["gheymat-domain.js", "gheymat-storage.js", "gheymat-alerts.js"]);
+  const S = ctx.Gheymat.Storage;
+  const A = ctx.Gheymat.Alerts;
+  const repo = S.createAlertRepository(new S.InMemoryStorage());
+  await repo.save(A.createAlert({ productId: "p1", type: "target", targetPrice: 100 }));
+  const loaded = await repo.findAll();
+  assert.equal(loaded.length, 1);
+  assert.equal(loaded[0].type, "target");
+  const triggered = A.evaluateAll([{ productId: "p1", amountIRR: 90 }], loaded, {});
+  assert.equal(triggered.length, 1);
+  assert.equal(loaded[0].triggered, true);
+});
+
 test("notify queue", () => {
   const ctx = load();
   const A = ctx.Gheymat.Alerts;

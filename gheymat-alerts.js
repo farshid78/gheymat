@@ -27,7 +27,9 @@
       if (alert.sellerId && price.sellerId && alert.sellerId !== price.sellerId) return false;
       var amount = Number(price.amountIRR != null ? price.amountIRR : price.amount);
       if (isNaN(amount)) return false;
-      switch (alert.type) {
+      // Alerts saved before the type field existed fall back to a target alert.
+      var type = alert.type || "target";
+      switch (type) {
         case "target":
           if (alert.targetPrice == null) return false;
           return amount <= alert.targetPrice;

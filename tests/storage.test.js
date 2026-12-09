@@ -68,6 +68,28 @@ test("watchlist and alert repositories", async () => {
   assert.equal(ws.length, 0);
 });
 
+test("price findByProduct unwraps IndexedDB index records", async () => {
+  const ctx = loadModules();
+  const S = ctx.Gheymat.Storage;
+  const D = ctx.Gheymat.Domain;
+  const base = new S.InMemoryStorage();
+  // IndexedDB index.getAll returns stored records wrapped as { _k, v }.
+  const wrappedDriver = {
+    put: (name, key, value) => base.put(name, key, value),
+    all: (name) => base.all(name),
+    allByIndex: (store, index, value) =>
+      base.all(store).then((list) =>
+        list.map((v) => ({ _k: v.id, v })).filter((row) => row.v[index] === value)
+      ),
+  };
+  const repo = S.createPriceRepository(wrappedDriver);
+  await repo.save(new D.Price({ productId: "p1", sellerId: "s1", amount: 100 }));
+  await repo.save(new D.Price({ productId: "p2", sellerId: "s2", amount: 200 }));
+  const found = await repo.findByProduct("p1");
+  assert.equal(found.length, 1);
+  assert.equal(found[0].amount, 100);
+});
+
 test("export data produces JSON", async () => {
   const ctx = loadModules();
   const st = new ctx.Gheymat.Storage.InMemoryStorage();

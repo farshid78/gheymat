@@ -1,16 +1,21 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const vm = require("node:vm");
+const { readModule } = require("./helpers/load");
 
-const { loadModules } = require("./helpers/load");
 function load() {
-  const ctx = vm.createContext({ console: console, URL: URL, location: { href: "http://localhost/" }, localStorage: { _s: {}, setItem: function(k,v){this._s[k]=v;}, getItem: function(k){return this._s[k]||null;}, removeItem: function(k){delete this._s[k];} } });
-  const fs = require("node:fs");
-  const path = require("node:path");
-  const src = path.join(__dirname, "..", "gheymat-security.js");
-  vm.runInContext(fs.readFileSync(src, "utf8"), ctx);
+  const ctx = vm.createContext({
+    console: console,
+    URL: URL,
+    location: { href: "http://localhost/" },
+    localStorage: {
+      _s: {},
+      setItem: function (k, v) { this._s[k] = v; },
+      getItem: function (k) { return this._s[k] || null; },
+      removeItem: function (k) { delete this._s[k]; },
+    },
+  });
+  vm.runInContext(readModule("gheymat-security.js"), ctx);
   return ctx;
 }
 

@@ -130,7 +130,12 @@
     MockAdapter.prototype.constructor = MockAdapter;
     MockAdapter.prototype.fetchRaw = function (query) {
       if (this.shouldFail) return Promise.reject(new Error("mock failure"));
-      return Promise.resolve(this._data);
+      // The demo source has no server-side search, so it filters its fixed data locally.
+      var q = normalizeProductName(query);
+      if (!q) return Promise.resolve(this._data);
+      return Promise.resolve((this._data || []).filter(function (it) {
+        return normalizeProductName(it && it.name).indexOf(q) !== -1;
+      }));
     };
     MockAdapter.prototype.parse = function (raw) { return raw; };
 

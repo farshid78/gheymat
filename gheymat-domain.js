@@ -58,9 +58,10 @@
 
     var WatchlistItem = makeModel("WatchlistItem", ["id","productId","name","productName","amount","amountIRR","currency","sellerName","sellerId","sourceId","addedAt","targetPrice"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(m.targetPrice!=null&&(isNaN(m.targetPrice)||m.targetPrice<0)) e.push("targetPrice>=0"); return e; });
 
-    var PriceAlert = makeModel("PriceAlert", ["id","productId","targetPrice","direction","enabled","createdAt","lastTriggeredAt"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(isNaN(m.targetPrice)) e.push("targetPrice number"); if(m.direction!=="below"&&m.direction!=="above") e.push("direction below/above"); return e; });
+    // type/triggered/sellerId/dropPercent must survive persistence: alerts are evaluated after reload.
+    var PriceAlert = makeModel("PriceAlert", ["id","productId","sellerId","type","targetPrice","dropPercent","direction","enabled","triggered","createdAt","lastTriggeredAt"], function(m){ var e=[]; if(!m.productId) e.push("productId required"); if(isNaN(m.targetPrice)) e.push("targetPrice number"); if(m.direction!=="below"&&m.direction!=="above") e.push("direction below/above"); return e; });
     var _PA=PriceAlert;
-    PriceAlert=function(data){ data=data||{}; _PA.call(this,data); this.targetPrice=Number(data.targetPrice); this.direction=data.direction==="above"?"above":"below"; this.enabled=(data.enabled==null)?true:!!data.enabled; this.lastTriggeredAt=data.lastTriggeredAt||null; };
+    PriceAlert=function(data){ data=data||{}; _PA.call(this,data); this.targetPrice=Number(data.targetPrice); this.direction=data.direction==="above"?"above":"below"; this.type=data.type||(this.direction==="above"?"above":"target"); this.enabled=(data.enabled==null)?true:!!data.enabled; this.triggered=(data.triggered==null)?false:!!data.triggered; this.lastTriggeredAt=data.lastTriggeredAt||null; };
     PriceAlert.prototype=Object.create(_PA.prototype);
     PriceAlert.prototype.constructor=PriceAlert;
     PriceAlert.fromJSON=_PA.fromJSON;

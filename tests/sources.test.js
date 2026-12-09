@@ -41,7 +41,7 @@ test("mock source collects items", async () => {
   const S = ctx.Gheymat.Sources;
   const adapters = S.buildAdapters();
   const mock = adapters.find(function (a) { return a.id === "mock-demo"; });
-  const res = await mock.collect("q");
+  const res = await mock.collect("نمونه");
   assert.equal(res.items.length, 2);
 });
 
@@ -51,6 +51,6 @@ test("pipeline with sources yields items", async () => {
   const C = ctx.Gheymat.Collector;
   const adapters = S.buildAdapters();
   const pipeline = new C.CollectionPipeline(adapters);
-  const out = await pipeline.run("q");
+  const out = await pipeline.run("نمونه");
   assert.equal(out.total, 2);
 });

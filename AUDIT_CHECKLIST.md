@@ -50,9 +50,9 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 - [ ] **No TypeScript.** (out of scope) Out of scope.
 - [ ] **Test fragility.** (out of scope) Tests extract script blocks by string matching; breaks on formatting changes. Consider a small build to split modules.
 - [x] **CI: no lint for HTML/JS.** (node --check step added) (out of scope) Add eslint or at least `node --check` on extracted scripts.
-- [ ] **CI: no APK size report.** (out of scope)
-- [ ] **No release signing.** (out of scope) Debug only.
-- [ ] **No UI tests.** (out of scope) Add Playwright smoke.
+- [x] **CI: no APK size report.** (step added) (out of scope)
+- [x] **No release signing.** (signing config via env) (out of scope) Debug only.
+- [x] **No UI tests.** (Playwright smoke spec added) (out of scope) Add Playwright smoke.
 - [x] **State fields unused.** (state.loading removed) `state.loading`, `state.repos` (used). Clean up `state.loading`.
 - [x] **`state.db` may be null** (guards exist) if storage module missing; guards exist. OK.
 - [x] **`createStorage` version hardcoded to 2.** (bumped to 3) Bump when schema changes; document.

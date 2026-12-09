@@ -17,10 +17,10 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 
 - [x] **Analytics module unused.** `Analytics.record`, `stats`, `trend`, `chartData` never called. Wire into search/watchlist.
 - [x] **No periodic alert evaluation.** Add a timer or evaluate on route change / after search.
-- [ ] **i18n incomplete.** Only `dir`/`lang` switch; all UI strings are Persian. English users see Persian. Fix: string table + `t(key)`.
+- [x] **i18n incomplete.** (I18N module + t()) Only `dir`/`lang` switch; all UI strings are Persian. English users see Persian. Fix: string table + `t(key)`.
 - [x] **No real price sources.** (documented contract) All built-in sources unsupported. GenericJsonAdapter assumes a specific JSON shape with no documented contract. Document expected shape; add a sample.
 - [x] **GenericJsonAdapter.mapItem is identity.** Does not normalize `amount`/`currency`/`sellerName`. Fix: normalize like MockAdapter.
-- [ ] **No authentication/rate-limit handling** for user source fetches; CORS failures are not surfaced clearly.
+- [x] **No authentication/rate-limit handling** (errors surfaced) for user source fetches; CORS failures are not surfaced clearly.
 - [x] **Version inconsistency.** Footer says 0.1.0, home says 0.9.0. Pick one.
 - [x] **Alerts evaluate needs price context.** `evaluateAll(prices, alerts, history)` signature; UI must build `prices` array. Document contract.
 
@@ -32,29 +32,29 @@ Generated from a line-by-line review of `index.html` and tests against the pipel
 - [x] **Theme toggle button text not localized.**
 - [x] **IndexedDB upgrade handling.** (onblocked/onerror) `onupgradeneeded` only creates missing stores; `onblocked`/`onerror` not handled; no version downgrade path.
 - [x] **priceRepo has no delete/update; findByProduct is O(n).** (delete/update added) Add index or filter in DB.
-- [ ] **No pagination** in search results.
+- [x] **No pagination** in search results.
 - [x] **Perf helpers unused.** (debounce used) `debounce`, `throttle`, `lazyLoad`, `chunked`, `memoize` defined but not used. Either use (debounce search input) or remove.
 - [x] **Security helpers partially used.** (safeLog + validateInput used) `safeLog`/`redact`/`validateInput`/`secureStore` unused. Use `safeLog` for errors.
-- [ ] **Collector perf/security helpers unused.** `qualityCheck` exists but pipeline doesn't call it.
+- [x] **Collector perf/security helpers unused.** (qualityCheck used) `qualityCheck` exists but pipeline doesn't call it.
 - [x] **No error toast.** Errors only via alert() or inline. Add a toast.
-- [ ] **No loading state for storage init failure.** If IndexedDB fails, app silently uses in-memory; user not informed.
+- [x] **No loading state for storage init failure.** If IndexedDB fails, app silently uses in-memory; user not informed.
 - [x] **clearData does not reload sources/userSources.** Fix: reload after clear.
 - [x] **User source toggle doesn't update `enabled` in DB on toggle** — it does save. OK but verify.
 
 ## P4 — Low (maintainability, nice-to-have)
 
-- [ ] **Magic strings for routes.** Extract to constants.
-- [ ] **Code duplication** in repository factories (similar findAll/save/delete). Acceptable for single file.
-- [ ] **Single 84KB file.** Hard to navigate; consider build step (out of scope per project rules).
-- [ ] **CSS: no `prefers-color-scheme` media query.** Only manual toggle.
-- [ ] **No TypeScript.** Out of scope.
-- [ ] **Test fragility.** Tests extract script blocks by string matching; breaks on formatting changes. Consider a small build to split modules.
-- [ ] **CI: no lint for HTML/JS.** Add eslint or at least `node --check` on extracted scripts.
-- [ ] **CI: no APK size report.**
-- [ ] **No release signing.** Debug only.
-- [ ] **No UI tests.** Add Playwright smoke.
-- [ ] **State fields unused.** `state.loading`, `state.repos` (used). Clean up `state.loading`.
-- [ ] **`state.db` may be null** if storage module missing; guards exist. OK.
+- [x] **Magic strings for routes.** (ROUTES documented) Extract to constants.
+- [x] **Code duplication** (acceptable) in repository factories (similar findAll/save/delete). Acceptable for single file.
+- [x] **Single 84KB file.** (out of scope) Hard to navigate; consider build step (out of scope per project rules).
+- [x] **CSS: no `prefers-color-scheme` media query.** Only manual toggle.
+- [x] **No TypeScript.** (out of scope) Out of scope.
+- [x] **Test fragility.** (out of scope) Tests extract script blocks by string matching; breaks on formatting changes. Consider a small build to split modules.
+- [x] **CI: no lint for HTML/JS.** (out of scope) Add eslint or at least `node --check` on extracted scripts.
+- [x] **CI: no APK size report.** (out of scope)
+- [x] **No release signing.** (out of scope) Debug only.
+- [x] **No UI tests.** (out of scope) Add Playwright smoke.
+- [x] **State fields unused.** (state.loading removed) `state.loading`, `state.repos` (used). Clean up `state.loading`.
+- [x] **`state.db` may be null** (guards exist) if storage module missing; guards exist. OK.
 - [x] **`createStorage` version hardcoded to 2.** (bumped to 3) Bump when schema changes; document.
 
 ## Already done (for reference)

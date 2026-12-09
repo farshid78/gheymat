@@ -83,6 +83,9 @@
     }
   .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 10px 16px; border-radius: 10px; box-shadow: var(--shadow); z-index: 1000; font-size: .9rem; }
   .skip-link { position: absolute; left: -9999px; top: 0; } .skip-link:focus { left: 8px; top: 8px; background: var(--surface); padding: 6px 10px; border-radius: 8px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f172a; --surface:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --border:#334155; }
+  }
   </style>
 </head>
 <body>
@@ -126,8 +129,7 @@
         userSources: [],
         search: { query: "", results: [], loading: false, error: null },
         db: null,
-        repos: null,
-        loading: false
+        repos: null
       };
 
       function $(id) { return document.getElementById(id); }
@@ -334,7 +336,11 @@
             html += errorState(s.error);
           } else if (s.results && s.results.length) {
             html += "<div id='searchResults'>";
-            s.results.forEach(function (r) {
+            var pageSize = s.pageSize || 10;
+            var page = s.page || 1;
+            var start = (page - 1) * pageSize;
+            var pageItems = s.results.slice(start, start + pageSize);
+            pageItems.forEach(function (r) {
               var item = r;
               html += "<div class='card'>";
               html += "<strong>" + escapeHtml(item.name || item.productName || "محصول") + "</strong>";
@@ -351,6 +357,14 @@
               html += "</div>";
             });
             html += "</div>";
+            var totalPages = Math.max(1, Math.ceil((s.results.length || 0) / (s.pageSize || 10)));
+            if (totalPages > 1) {
+              html += "<div class='row' style='margin-top:8px;gap:6px'>";
+              html += "<button class='btn' type='button' data-action='page' data-dir='-1' " + (page <= 1 ? "disabled" : "") + ">قبلی</button>";
+              html += "<span class='status-pill'>صفحه " + page + " از " + totalPages + "</span>";
+              html += "<button class='btn' type='button' data-action='page' data-dir='1' " + (page >= totalPages ? "disabled" : "") + ">بعدی</button>";
+              html += "</div>";
+            }
             if (s.stats) {
               html += "<div class='card' style='margin-top:8px'><strong>آمار</strong> <span class='status-pill'>تعداد: " + s.stats.count + "</span> <span class='status-pill'>کمینه: " + formatMoney(s.stats.min || 0, "IRR") + "</span> <span class='status-pill'>بیشینه: " + formatMoney(s.stats.max || 0, "IRR") + "</span> <span class='status-pill'>میانگین: " + formatMoney(s.stats.avg || 0, "IRR") + "</span> <span class='status-pill'>روند: " + (s.stats.trend || "-") + "</span></div>";
             }
@@ -481,6 +495,14 @@
             input.focus();
           }
           // action buttons
+          document.querySelectorAll("[data-action='page']").forEach(function (b) {
+            b.addEventListener("click", function () {
+              var dir = parseInt(b.getAttribute("data-dir"), 10) || 0;
+              state.search.page = (state.search.page || 1) + dir;
+              if (state.search.page < 1) state.search.page = 1;
+              render();
+            });
+          });
           document.querySelectorAll("[data-action='watch']").forEach(function (b) {
             b.addEventListener("click", function () {
               var id = b.getAttribute("data-id");
@@ -647,6 +669,7 @@
         var cached = P ? P.cacheGet("search:" + q) : undefined;
         if (cached) {
           state.search.results = cached;
+          state.search.page = 1;
           state.search.loading = false;
           var A0 = window.Gheymat && window.Gheymat.Analytics;
           if (A0) {
@@ -669,6 +692,7 @@
           var M = window.Gheymat && window.Gheymat.Matching;
           if (M) items = M.dedupePrices(items);
           state.search.results = items;
+          state.search.page = 1;
           var A = window.Gheymat && window.Gheymat.Analytics;
           if (A) {
             var st = A.stats(items.map(function (x) { return { amount: x.amountIRR != null ? x.amountIRR : x.amount }; }));
@@ -835,7 +859,7 @@
         if (!confirm("همه داده‌های محلی پاک شوند؟")) return;
         var done = function () {
           state.watchlist = []; state.alerts = []; state.userSources = [];
-          state.search = { query: "", results: [], loading: false, error: null };
+          state.search = { query: "", results: [], loading: false, error: null, page: 1, pageSize: 10 };
           loadSources();
           var P = window.Gheymat && window.Gheymat.Perf;
           if (P && P.cacheClear) P.cacheClear();
@@ -879,6 +903,7 @@
           window.addEventListener("hashchange", onHashChange);
           window.addEventListener("online", render);
           window.addEventListener("offline", render);
+          try { if (window.__gheymat_storage_fallback) showToast("ذخیره‌سازی محلی در دسترس نیست؛ داده‌ها موقتی‌اند."); } catch (e) {}
           try { setInterval(function () { evaluateAlertsCurrent(); }, 60000); } catch (e) {}
           onHashChange();
         }).catch(function () {
@@ -890,6 +915,7 @@
           window.addEventListener("hashchange", onHashChange);
           window.addEventListener("online", render);
           window.addEventListener("offline", render);
+          try { if (window.__gheymat_storage_fallback) showToast("ذخیره‌سازی محلی در دسترس نیست؛ داده‌ها موقتی‌اند."); } catch (e) {}
           try { setInterval(function () { evaluateAlertsCurrent(); }, 60000); } catch (e) {}
           onHashChange();
         });
@@ -1008,7 +1034,7 @@
     IDB.prototype.all=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readonly");var os=tx.objectStore(n);var r=os.getAll();r.onsuccess=function(){res((r.result||[]).map(function(x){return x.v;}));};r.onerror=function(){rej(r.error);};});};
     IDB.prototype.clear=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.clear();r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
 
-    function createStorage(){var stores=["products","prices","watchlist","alerts","sources","meta"];if(isIDB()){var s=new IDB("gheymat",3,stores);return s.open().then(function(){return s;}).catch(function(){return new InMem();});}return Promise.resolve(new InMem());}
+    function createStorage(){var stores=["products","prices","watchlist","alerts","sources","meta"];if(isIDB()){var s=new IDB("gheymat",3,stores);return s.open().then(function(){return s;}).catch(function(){try{window.__gheymat_storage_fallback=true;}catch(e){}return new InMem();});}return Promise.resolve(new InMem());}
 
     function D(){return (globalThis.Gheymat && globalThis.Gheymat.Domain) || {};}
     function toArr(x){return Array.isArray(x)?x:[];}
@@ -1987,6 +2013,48 @@
     var root = (typeof globalThis !== "undefined") ? globalThis : (typeof window !== "undefined" ? window : this);
     root.Gheymat = root.Gheymat || {};
     root.Gheymat.Security = SecurityNS;
+  })();
+
+  (function () {
+    var DICT = {
+      en: {
+        "nav.home": "Home",
+        "nav.search": "Search",
+        "nav.watchlist": "Watchlist",
+        "nav.alerts": "Alerts",
+        "nav.settings": "Settings",
+        "btn.search": "Search",
+        "btn.addWatch": "Add to watchlist",
+        "btn.alert": "Price alert",
+        "empty.search": "No results. Search for a product.",
+        "label.price": "Price",
+        "label.seller": "Seller",
+        "label.source": "Source"
+      },
+      fa: {
+        "nav.home": "خانه",
+        "nav.search": "جستجو",
+        "nav.watchlist": "علاقه‌مندی‌ها",
+        "nav.alerts": "هشدارها",
+        "nav.settings": "تنظیمات",
+        "btn.search": "جستجو",
+        "btn.addWatch": "افزودن به علاقه‌مندی‌ها",
+        "btn.alert": "هشدار قیمت",
+        "empty.search": "نتیجه‌ای نیست. نام محصول را جستجو کنید.",
+        "label.price": "قیمت",
+        "label.seller": "فروشنده",
+        "label.source": "منبع"
+      }
+    };
+    function t(key, lang) {
+      lang = lang || "fa";
+      if (DICT[lang] && DICT[lang][key]) return DICT[lang][key];
+      if (DICT.fa && DICT.fa[key]) return DICT.fa[key];
+      return key;
+    }
+    var root = (typeof globalThis !== "undefined") ? globalThis : (typeof window !== "undefined" ? window : this);
+    root.Gheymat = root.Gheymat || {};
+    root.Gheymat.I18N = { t: t, DICT: DICT };
   })();
   </script>
 

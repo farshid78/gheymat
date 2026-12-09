@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src *; font-src 'self' data:; base-uri 'self'; form-action 'self';" />
   <title>قیمت‌یاب — Gheymat</title>
   <style>
     :root {
@@ -120,6 +120,7 @@
         watchlist: [],
         alerts: [],
         sources: [],
+        userSources: [],
         search: { query: "", results: [], loading: false, error: null },
         db: null,
         repos: null,
@@ -147,6 +148,11 @@
       function saveSettings() {
         try { localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings)); } catch (e) { /* ignore */ }
       }
+      function applyLanguage() {
+        var lang = (state.settings && state.settings.language) || "fa";
+        document.documentElement.lang = lang;
+        document.documentElement.dir = (lang === "en") ? "ltr" : "rtl";
+      }
 
       function applyTheme() {
         document.documentElement.setAttribute("data-theme", state.theme);
@@ -158,6 +164,31 @@
         state.theme = state.theme === "dark" ? "light" : "dark";
         try { localStorage.setItem(STORAGE_THEME, state.theme); } catch (e) { /* ignore */ }
         applyTheme();
+      }
+
+      function drawChart(canvas, prices) {
+        if (!canvas) return;
+        var ctx = canvas.getContext("2d");
+        var w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        var vals = (prices || []).map(function (p) { return Number(p.amountIRR != null ? p.amountIRR : p.amount); }).filter(function (v) { return !isNaN(v); });
+        if (vals.length < 2) {
+          ctx.fillStyle = "#94a3b8"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("داده‌ای برای نمودار نیست", w / 2, h / 2);
+          return;
+        }
+        var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+        var pad = 8;
+        var xstep = (w - 2 * pad) / (vals.length - 1);
+        ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--primary") || "#2563eb";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        vals.forEach(function (v, i) {
+          var x = pad + i * xstep;
+          var y = h - pad - ((v - min) / ((max - min) || 1)) * (h - 2 * pad);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
       }
 
       function formatMoney(amount, currency) {
@@ -187,13 +218,25 @@
         var driver = new S.IndexedDbDriver("gheymat");
         return driver.open().then(function (ok) {
           state.db = driver;
-          state.repos = S.createRepositories(driver);
+          state.repos = {
+            products: S.createProductRepository(driver),
+            prices: S.createPriceRepository(driver),
+            watchlist: S.createWatchlistRepository(driver),
+            alerts: S.createAlertRepository(driver),
+            sources: S.createSourceRepository(driver)
+          };
           return state.repos;
         }).catch(function () {
           // fallback in-memory
-          var mem = new S.InMemoryDriver();
+          var mem = new S.InMemoryStorage();
           state.db = mem;
-          state.repos = S.createRepositories(mem);
+          state.repos = {
+            products: S.createProductRepository(mem),
+            prices: S.createPriceRepository(mem),
+            watchlist: S.createWatchlistRepository(mem),
+            alerts: S.createAlertRepository(mem),
+            sources: S.createSourceRepository(mem)
+          };
           return state.repos;
         });
       }
@@ -219,6 +262,12 @@
         if (S) state.sources = S.listSources();
         else state.sources = [];
       }
+      function loadUserSources() {
+        if (!state.repos || !state.repos.sources) return Promise.resolve([]);
+        var repo = state.repos.sources;
+        state._sourceRepo = repo;
+        return repo.findAll().then(function (items) { state.userSources = items || []; return state.userSources; }).catch(function () { state.userSources = []; return []; });
+      }
 
       // ---- Views ----
       var views = {
@@ -239,6 +288,7 @@
             "<span class='status-pill'>علاقه‌مندی‌ها: " + wCount + "</span>" +
             "<span class='status-pill'>هشدارها: " + aCount + "</span>" +
             "<span class='status-pill'>منابع: " + srcCount + "</span>" +
+            "<span class='status-pill'>" + (navigator.onLine ? "آنلاین" : "آفلاین") + "</span>" +
             "</div>" +
             "</div>" +
             "<div class='card'>" +
@@ -301,6 +351,7 @@
             if (w.amount != null) html += "آخرین قیمت: " + formatMoney(w.amountIRR || w.amount, w.currency);
             if (w.sellerName) html += " — " + escapeHtml(w.sellerName);
             html += "</div>";
+            html += "<canvas class='chart' data-pid='" + escapeHtml(w.productId) + "' width='300' height='120' style='margin-top:8px;width:100%;max-width:300px'></canvas>";
             html += "<div class='row' style='margin-top:8px'>";
             html += "<button class='btn' type='button' data-action='removeWatch' data-id='" + escapeHtml(w.productId) + "'>حذف</button>";
             html += "</div>";
@@ -368,6 +419,15 @@
             "</div>" +
             "</div>" +
             "<div class='card'>" +
+            "<strong>منابع قیمت کاربر</strong>" +
+            "<div class='row' style='margin-top:8px'>" +
+            "<input id='srcName' type='text' placeholder='نام منبع' />" +
+            "<input id='srcUrl' type='text' placeholder='https://...' />" +
+            "<button id='addSrcBtn' class='btn primary' type='button'>افزودن</button>" +
+            "</div>" +
+            "<div id='userSrcList' style='margin-top:8px'></div>" +
+            "</div>" +
+            "<div class='card'>" +
             "<button id='exportBtn' class='btn' type='button'>خروجی داده‌ها (JSON)</button> " +
             "<button id='clearDataBtn' class='btn' type='button'>پاک‌سازی داده‌های محلی</button>" +
             "</div>" +
@@ -379,11 +439,15 @@
       function render() {
         var view = $("view");
         var fn = views[state.route] || views.home;
-        view.innerHTML = fn();
+        try {
+          view.innerHTML = fn();
+        } catch (e) {
+          view.innerHTML = "<div class='empty' role='alert'><h3>خطا</h3><p>" + escapeHtml(e && e.message ? e.message : "مشکلی رخ داد.") + "</p></div>";
+        }
         document.querySelectorAll("#tabs button").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-route") === state.route);
         });
-        bindViewEvents();
+        try { bindViewEvents(); } catch (e) { /* ignore */ }
       }
 
       function bindViewEvents() {
@@ -417,6 +481,16 @@
               removeWatchlist(id);
             });
           });
+          document.querySelectorAll("canvas.chart").forEach(function (c) {
+            var pid = c.getAttribute("data-pid");
+            if (state.repos && state.repos.prices) {
+              state.repos.prices.findByProduct(pid).then(function (prices) {
+                drawChart(c, prices || []);
+              }).catch(function () { drawChart(c, []); });
+            } else {
+              drawChart(c, []);
+            }
+          });
         }
         if (state.route === "alerts") {
           document.querySelectorAll("[data-action='toggleAlert']").forEach(function (b) {
@@ -434,19 +508,39 @@
         }
         if (state.route === "settings") {
           var lang = $("langSelect");
-          if (lang) { lang.value = state.settings.language; lang.addEventListener("change", function () { state.settings.language = lang.value; saveSettings(); }); }
+          if (lang) { lang.value = state.settings.language; lang.addEventListener("change", function () { state.settings.language = lang.value; saveSettings(); applyLanguage(); }); }
           var cur = $("currencySelect");
           if (cur) { cur.value = state.settings.currency; cur.addEventListener("change", function () { state.settings.currency = cur.value; saveSettings(); }); }
           var exportBtn = $("exportBtn");
           if (exportBtn) exportBtn.addEventListener("click", exportData);
           var clear = $("clearDataBtn");
           if (clear) clear.addEventListener("click", clearData);
+          // user sources list
+          var listEl = $("userSrcList");
+          if (listEl) {
+            var html = "";
+            (state.userSources || []).forEach(function (s) {
+              html += "<div class='row' style='margin-top:6px'><span>" + escapeHtml(s.name) + " — " + escapeHtml(s.url) + "</span><button class='btn' type='button' data-action='delSrc' data-id='" + escapeHtml(s.id) + "'>حذف</button></div>";
+            });
+            if (!html) html = "<p style='color:var(--muted);font-size:.9rem'>منبعی اضافه نشده.</p>";
+            listEl.innerHTML = html;
+            listEl.querySelectorAll("[data-action='delSrc']").forEach(function (b) {
+              b.addEventListener("click", function () {
+                var id = b.getAttribute("data-id");
+                deleteUserSource(id);
+              });
+            });
+          }
+          var addBtn = $("addSrcBtn");
+          if (addBtn) addBtn.addEventListener("click", addUserSource);
         }
       }
 
       function doSearch() {
         var input = $("searchInput");
-        var q = input ? input.value.trim() : "";
+        var raw = input ? input.value : "";
+        var Sec = window.Gheymat && window.Gheymat.Security;
+        var q = Sec ? Sec.sanitizeText(raw, 200).trim() : String(raw).trim();
         state.search.query = q;
         if (!q) {
           state.search.results = [];
@@ -457,6 +551,14 @@
         state.search.loading = true;
         state.search.error = null;
         render();
+        var P = window.Gheymat && window.Gheymat.Perf;
+        var cached = P ? P.cacheGet("search:" + q) : undefined;
+        if (cached) {
+          state.search.results = cached;
+          state.search.loading = false;
+          render();
+          return;
+        }
         var S = window.Gheymat && window.Gheymat.Sources;
         var C = window.Gheymat && window.Gheymat.Collector;
         var adapters = S ? S.buildAdapters() : [];
@@ -468,6 +570,7 @@
           var M = window.Gheymat && window.Gheymat.Matching;
           if (M) items = M.dedupePrices(items);
           state.search.results = items;
+          if (P) P.cacheSet("search:" + q, items, 60000);
           state.search.loading = false;
           render();
         }).catch(function (e) {
@@ -484,6 +587,38 @@
           state.repos.watchlist.save(item).then(function () { return loadWatchlist(); }).then(function () { render(); });
         } else {
           if (!state.watchlist.some(function (w) { return w.productId === id; })) state.watchlist.push(item);
+          render();
+        }
+      }
+
+      function addUserSource() {
+        var nameEl = $("srcName");
+        var urlEl = $("srcUrl");
+        var name = nameEl ? nameEl.value.trim() : "";
+        var url = urlEl ? urlEl.value.trim() : "";
+        if (!name || !url) { alert("نام و آدرس را وارد کنید."); return; }
+        var Sec = window.Gheymat && window.Gheymat.Security;
+        if (Sec && !Sec.isValidUrl(url)) { alert("آدرس نامعتبر."); return; }
+        var src = { id: null, name: name, url: url, enabled: true };
+        if (state._sourceRepo) {
+          state._sourceRepo.save(src).then(function (s) {
+            state.userSources.push(s);
+            render();
+          }).catch(function (e) { alert("خطا: " + (e && e.message)); });
+        } else {
+          src.id = "src_" + Math.random().toString(36).slice(2);
+          state.userSources.push(src);
+          render();
+        }
+      }
+      function deleteUserSource(id) {
+        if (state._sourceRepo) {
+          state._sourceRepo.delete(id).then(function () {
+            state.userSources = state.userSources.filter(function (s) { return s.id !== id; });
+            render();
+          });
+        } else {
+          state.userSources = state.userSources.filter(function (s) { return s.id !== id; });
           render();
         }
       }
@@ -553,10 +688,8 @@
       function clearData() {
         if (!confirm("همه داده‌های محلی پاک شوند؟")) return;
         try { localStorage.clear(); } catch (e) { /* ignore */ }
-        if (state.repos) {
-          // best-effort: delete all items
-          try { state.repos.watchlist.findAll().then(function (ws) { (ws||[]).forEach(function (w){ state.repos.watchlist.delete(w.id); }); }); } catch(e){}
-          try { state.repos.alerts.findAll().then(function (as) { (as||[]).forEach(function (a){ state.repos.alerts.delete(a.id); }); }); } catch(e){}
+        if (state.repos && window.Gheymat && window.Gheymat.Storage && window.Gheymat.Storage.clearAll) {
+          window.Gheymat.Storage.clearAll(state.db);
         }
         state.watchlist = []; state.alerts = [];
         state.search = { query: "", results: [], loading: false, error: null };
@@ -579,9 +712,10 @@
         
         loadSettings();
         applyTheme();
+        applyLanguage();
         loadSources();
         initStorage().then(function () {
-          return Promise.all([loadWatchlist(), loadAlerts()]);
+          return Promise.all([loadWatchlist(), loadAlerts(), loadUserSources()]);
         }).then(function () {
           var toggle = $("themeToggle");
           if (toggle) toggle.addEventListener("click", toggleTheme);
@@ -711,7 +845,7 @@
     IDB.prototype.all=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readonly");var os=tx.objectStore(n);var r=os.getAll();r.onsuccess=function(){res((r.result||[]).map(function(x){return x.v;}));};r.onerror=function(){rej(r.error);};});};
     IDB.prototype.clear=function(n){var self=this;return new Promise(function(res,rej){var tx=self.db.transaction(n,"readwrite");var os=tx.objectStore(n);var r=os.clear();r.onsuccess=function(){res();};r.onerror=function(){rej(r.error);};});};
 
-    function createStorage(){var stores=["products","prices","watchlist","alerts","meta"];if(isIDB()){var s=new IDB("gheymat",1,stores);return s.open().then(function(){return s;}).catch(function(){return new InMem();});}return Promise.resolve(new InMem());}
+    function createStorage(){var stores=["products","prices","watchlist","alerts","sources","meta"];if(isIDB()){var s=new IDB("gheymat",2,stores);return s.open().then(function(){return s;}).catch(function(){return new InMem();});}return Promise.resolve(new InMem());}
 
     function D(){return (globalThis.Gheymat && globalThis.Gheymat.Domain) || {};}
     function toArr(x){return Array.isArray(x)?x:[];}
@@ -733,12 +867,19 @@
     function alertRepo(st){var dom=D();return {
       findAll:function(){return st.all("alerts").then(function(list){return toArr(list).map(function(v){try{return dom.PriceAlert.fromJSON(v);}catch(e){return null;}}).filter(Boolean);});},
       save:function(alert){var a=alert instanceof (dom.PriceAlert||function(){})?alert:dom.PriceAlert.fromJSON(alert);var v=a.validate();if(!v.ok)throw new (dom.ValidationError||Error)(v.errors);if(!a.id)a.id="a_"+Math.random().toString(36).slice(2);return st.put("alerts",a.id,a.toJSON()).then(function(){return dom.PriceAlert.fromJSON(a.toJSON());});},
-      delete:function(id){return st.del("alerts",id);}
+      delete:function(id){return st.del("alerts",id);},
+      update:function(alert){return this.save(alert);}
     };}
-    function exportData(st){return Promise.all([st.all("products"),st.all("prices"),st.all("watchlist"),st.all("alerts")]).then(function(r){return JSON.stringify({version:1,exportedAt:nowIso(),products:r[0],prices:r[1],watchlist:r[2],alerts:r[3]},null,2);});}
+    function sourceRepo(st){return {
+      findAll:function(){return st.all("sources").then(function(list){return toArr(list);});},
+      save:function(src){if(!src.id)src.id="src_"+Math.random().toString(36).slice(2);src.addedAt=src.addedAt||nowIso();return st.put("sources",src.id,src).then(function(){return src;});},
+      delete:function(id){return st.del("sources",id);}
+    };}
+    function exportData(st){return Promise.all([st.all("products"),st.all("prices"),st.all("watchlist"),st.all("alerts"),st.all("sources")]).then(function(r){return JSON.stringify({version:1,exportedAt:nowIso(),products:r[0],prices:r[1],watchlist:r[2],alerts:r[3],sources:r[4]},null,2);});}
+    function clearAll(st){return Promise.all(["products","prices","watchlist","alerts","sources","meta"].map(function(n){return st.clear(n).catch(function(){});}));}
     function downloadExport(st){return exportData(st).then(function(json){if(typeof document==="undefined")return json;var b=new Blob([json],{type:"application/json"});var u=URL.createObjectURL(b);var a=document.createElement("a");a.href=u;a.download="gheymat-backup.json";document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);return json;});}
 
-    var StorageNS={createStorage:createStorage,InMemoryStorage:InMem,IndexedDbStorage:IDB,createProductRepository:prodRepo,createPriceRepository:priceRepo,createWatchlistRepository:watchRepo,createAlertRepository:alertRepo,exportData:exportData,downloadExport:downloadExport};
+    var StorageNS={createStorage:createStorage,InMemoryStorage:InMem,IndexedDbStorage:IDB,createProductRepository:prodRepo,createPriceRepository:priceRepo,createWatchlistRepository:watchRepo,createAlertRepository:alertRepo,createSourceRepository:sourceRepo,exportData:exportData,downloadExport:downloadExport,clearAll:clearAll};
     var root=(typeof globalThis!=="undefined")?globalThis:(typeof window!=="undefined"?window:this);
     root.Gheymat=root.Gheymat||{};
     root.Gheymat.Storage=StorageNS;
